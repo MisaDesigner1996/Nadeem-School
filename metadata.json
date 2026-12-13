@@ -1,0 +1,6 @@
+{
+  "name": "Nadeen Wolf",
+  "description": "Wonder, Observe, Learn, Flourish and Connect — Official Nadeen School community, communication, student vault, payments, and Nadeen Lab mobile app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

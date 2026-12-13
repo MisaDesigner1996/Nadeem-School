@@ -1,0 +1,405 @@
+import React, { useState } from 'react';
+import { ArrowLeft, Languages, Plus, Send, ShieldCheck, Trash2, Users, X } from 'lucide-react';
+import { censorBadWords, NADEEN_ASSETS } from '../data/mockData';
+import type { ChatThread, SessionUser } from '../types/nadeen';
+
+export type ChatFilterId = 'All' | 'Howl' | 'Teachers' | 'Admin' | 'Clubs';
+
+interface ChatTabProps {
+  user: SessionUser;
+  threads: ChatThread[];
+  activeFilter?: ChatFilterId;
+  onFilterChange?: (filter: ChatFilterId) => void;
+  onSendMessage: (threadId: string, text: string) => void;
+  onDeleteMessage?: (threadId: string, messageId: string) => void;
+  onCreateThread?: (title: string, category: ChatThread['category'], initialMessage: string) => string;
+  onToggleThreadArabic: (threadId: string) => void;
+  onMarkThreadRead: (threadId: string) => void;
+}
+
+export const ChatTab: React.FC<ChatTabProps> = ({
+  user,
+  threads,
+  activeFilter,
+  onFilterChange,
+  onSendMessage,
+  onDeleteMessage,
+  onCreateThread,
+  onToggleThreadArabic,
+  onMarkThreadRead,
+}) => {
+  const [internalFilter, setInternalFilter] = useState<ChatFilterId>('All');
+  const filter = activeFilter ?? internalFilter;
+  const setFilter = (next: ChatFilterId) => {
+    setInternalFilter(next);
+    onFilterChange?.(next);
+  };
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [censorNotice, setCensorNotice] = useState('');
+  const [translating, setTranslating] = useState(false);
+  const [liveTranslations, setLiveTranslations] = useState<Record<string, string>>({});
+  const [newChatOpen, setNewChatOpen] = useState(false);
+  const [newChatRecipient, setNewChatRecipient] = useState('Ms. Nadia Mansour (Year 5 Pastoral)');
+  const [newChatCategory, setNewChatCategory] = useState<ChatThread['category']>('Teachers');
+  const [newChatText, setNewChatText] = useState('');
+
+  // Enforce authentic role-specific messaging visibility
+  const availableThreads = threads.filter((t) => {
+    const isYoungStudent = user.role === 'Student' && (user.yearNumber ?? 10) <= 5;
+    if (user.role === 'Student' || user.role === 'StudentAdmin') {
+      if (t.category === 'Howl') return false;
+      if (isYoungStudent && t.id === 'chat-davies') return false;
+      if (isYoungStudent && t.id === 'chat-admissions') return false;
+    } else if (user.role === 'Parent') {
+      if (t.id === 'chat-lin-3a') return false;
+    } else if (user.role === 'Teacher') {
+      if (t.id === 'chat-howl-8a' || t.id === 'chat-lin-3a') return false;
+    }
+    if (filter === 'All') return true;
+    return t.category === filter;
+  });
+
+  const activeThread = threads.find((t) => t.id === activeThreadId) || null;
+
+  const handleOpenThread = (id: string) => {
+    setActiveThreadId(id);
+    onMarkThreadRead(id);
+    setCensorNotice('');
+  };
+
+  const handleTranslateLastMessages = async (thread: ChatThread) => {
+    onToggleThreadArabic(thread.id);
+    if (thread.translatedToArabic) return;
+
+    const missing = thread.messages.filter((m) => !m.textAr && !liveTranslations[m.id]);
+    if (missing.length === 0) return;
+
+    setTranslating(true);
+    try {
+      for (const msg of missing) {
+        const res = await fetch('/api/ai/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: msg.text, targetLanguage: 'Arabic' }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.translation) {
+            setLiveTranslations((prev) => ({ ...prev, [msg.id]: data.translation }));
+          }
+        }
+      }
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeThread || !draft.trim()) return;
+    const { censored, replacedCount } = censorBadWords(draft.trim());
+    if (replacedCount > 0) {
+      setCensorNotice('Bad-word auto-censor replaced inappropriate terms prior to sending.');
+    } else {
+      setCensorNotice('');
+    }
+    onSendMessage(activeThread.id, censored);
+    setDraft('');
+  };
+
+  if (activeThread) {
+    return (
+      <div className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden flex flex-col min-h-[540px]">
+        <div className="p-3.5 border-b border-stone-200 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setActiveThreadId(null)}
+              aria-label="Back to chats"
+              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center hover:bg-stone-100 shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 text-stone-700" />
+            </button>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-stone-900 truncate">
+                {activeThread.title}
+              </h2>
+              <p className="text-[11px] text-stone-500 truncate">
+                {activeThread.category === 'Howl'
+                  ? activeThread.moderatedBy || 'Auto-enrolled Class Group'
+                  : 'Nadeen One Direct Messaging'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleTranslateLastMessages(activeThread)}
+            disabled={translating}
+            className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              activeThread.translatedToArabic
+                ? 'bg-[#1B4332] text-white'
+                : 'bg-[#EFECE5] text-stone-800 hover:bg-[#e5e0d4]'
+            }`}
+          >
+            <Languages className="w-3.5 h-3.5" />
+            <span>
+              {translating
+                ? 'Translating...'
+                : activeThread.translatedToArabic
+                ? 'Arabic On'
+                : 'Translate to Arabic'}
+            </span>
+          </button>
+        </div>
+
+        {activeThread.category === 'Howl' && (
+          <div className="px-4 py-2 bg-[#F6F0E3] border-b border-[#C6A464]/30 text-[11px] text-stone-700 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <Users className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+              <span>
+                Nadeen Howl · Auto-enrolled class parents + teacher &amp; admin moderation
+              </span>
+            </span>
+            <span className="font-semibold text-[#1B4332] shrink-0">24 Members</span>
+          </div>
+        )}
+
+        <div className="flex-1 p-4 space-y-3 overflow-y-auto bg-[#FAF9F6]">
+          {activeThread.messages.map((msg) => {
+            const translatedText = msg.textAr || liveTranslations[msg.id];
+            const showArabic = activeThread.translatedToArabic && translatedText;
+            return (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}
+              >
+                <div
+                  className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    msg.isMe
+                      ? 'bg-[#1B4332] text-white rounded-br-sm'
+                      : 'bg-white border border-stone-200 text-stone-800 rounded-bl-sm'
+                  }`}
+                >
+                  <p>{msg.text}</p>
+                  {showArabic && (
+                    <p
+                      dir="rtl"
+                      className={`mt-2 pt-2 border-t text-xs text-right ${
+                        msg.isMe
+                          ? 'border-white/20 text-[#E9D7B0]'
+                          : 'border-stone-100 text-[#1B4332]'
+                      }`}
+                    >
+                      {translatedText}
+                    </p>
+                  )}
+                </div>
+                <div className="mt-1 flex items-center gap-2 px-1">
+                  <span className="text-[11px] text-stone-500">
+                    {msg.sender} · {msg.time}
+                  </span>
+                  {user.role === 'Teacher' &&
+                    activeThread.category === 'Howl' &&
+                    onDeleteMessage && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteMessage(activeThread.id, msg.id)}
+                        aria-label="Moderate message"
+                        className="text-[11px] text-red-600 hover:underline flex items-center gap-0.5"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleSend} className="p-3 border-t border-stone-200 bg-white space-y-2">
+          {censorNotice && <p className="text-xs text-amber-700 font-medium">{censorNotice}</p>}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Write a message..."
+              className="flex-1 min-h-[44px] px-3.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-[#1B4332]"
+            />
+            <button
+              type="submit"
+              aria-label="Send message"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#1B4332] text-white flex items-center justify-center hover:bg-[#143325] shrink-0"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-[11px] text-stone-400 flex items-center gap-1">
+            <ShieldCheck className="w-3 h-3 text-[#1B4332]" />
+            <span>Protected by Nadeen Wolf auto-censor</span>
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        {/* Filter Pills matching Page 2 Screenshot + Nadeen Howl */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 flex-1">
+          {(['All', 'Howl', 'Teachers', 'Admin', 'Clubs'] as const)
+            .filter((tab) =>
+              (user.role === 'Student' || user.role === 'StudentAdmin') && tab === 'Howl'
+                ? false
+                : true
+            )
+            .map((tab) => {
+              const active = filter === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#C6A464] text-white'
+                      : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  {tab === 'Howl' ? 'Howl Groups' : tab}
+                </button>
+              );
+            })}
+        </div>
+        {onCreateThread && (
+          <button
+            type="button"
+            onClick={() => setNewChatOpen((v) => !v)}
+            className="min-h-[38px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold flex items-center gap-1 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New 1:1</span>
+          </button>
+        )}
+      </div>
+
+      {newChatOpen && onCreateThread && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newChatText.trim()) return;
+            const { censored } = censorBadWords(newChatText.trim());
+            const createdId = onCreateThread(newChatRecipient, newChatCategory, censored);
+            setNewChatText('');
+            setNewChatOpen(false);
+            setActiveThreadId(createdId);
+          }}
+          className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-stone-900">Start Nadeen One 1:1 Chat</h3>
+            <button
+              type="button"
+              onClick={() => setNewChatOpen(false)}
+              className="text-stone-400 hover:text-stone-700"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={newChatCategory}
+              onChange={(e) => setNewChatCategory(e.target.value as ChatThread['category'])}
+              className="min-h-[40px] px-2.5 text-xs border border-stone-200 rounded-xl bg-white"
+            >
+              <option value="Teachers">Teacher</option>
+              <option value="Admin">School Admin</option>
+              <option value="Clubs">Club Coach</option>
+            </select>
+            <select
+              value={newChatRecipient}
+              onChange={(e) => setNewChatRecipient(e.target.value)}
+              className="min-h-[40px] px-2.5 text-xs border border-stone-200 rounded-xl bg-white"
+            >
+              <option>Ms. Nadia Mansour (Year 5 Pastoral)</option>
+              <option>School Admissions &amp; Reception</option>
+              <option>Coach Tariq (Athletics &amp; Swimming)</option>
+              <option>Mrs. Lin (Year 3 Class Teacher)</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newChatText}
+              onChange={(e) => setNewChatText(e.target.value)}
+              placeholder="Write your message..."
+              className="flex-1 min-h-[42px] px-3 text-xs border border-stone-200 rounded-xl"
+            />
+            <button
+              type="submit"
+              className="min-h-[42px] px-4 rounded-xl bg-[#1B4332] text-white text-xs font-semibold shrink-0"
+            >
+              Send
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Chat List */}
+      <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100">
+        {availableThreads.map((thread) => (
+          <div key={thread.id} className="p-3.5 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => handleOpenThread(thread.id)}
+              className="flex items-center gap-3 min-w-0 flex-1 text-left"
+            >
+              <div className="w-11 h-11 rounded-full bg-[#1B4332]/10 overflow-hidden flex items-center justify-center shrink-0">
+                {thread.category === 'Howl' ? (
+                  <Users className="w-5 h-5 text-[#1B4332]" />
+                ) : (
+                  <img
+                    src={NADEEN_ASSETS.wolfCrest}
+                    alt={thread.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-stone-900 truncate">{thread.title}</p>
+                  {thread.unreadCount > 0 && (
+                    <span className="w-5 h-5 rounded-full bg-[#C6A464] text-white text-[11px] font-bold flex items-center justify-center tabular-nums shrink-0">
+                      {thread.unreadCount}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-stone-500 truncate mt-0.5">{thread.subtitle}</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                handleOpenThread(thread.id);
+                if (!thread.translatedToArabic) {
+                  handleTranslateLastMessages(thread);
+                }
+              }}
+              title="Translate to Arabic"
+              aria-label={`Translate ${thread.title} to Arabic`}
+              className="min-w-[38px] min-h-[38px] rounded-lg border border-stone-200 text-[#1B4332] flex items-center justify-center hover:bg-stone-50 shrink-0"
+            >
+              <Languages className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
