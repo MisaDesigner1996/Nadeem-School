@@ -39,14 +39,18 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   const [censorNotice, setCensorNotice] = useState('');
   const [translating, setTranslating] = useState(false);
   const [liveTranslations, setLiveTranslations] = useState<Record<string, string>>({});
+  const isYoungStudent = user.role === 'Student' && (user.yearNumber ?? 10) <= 5;
   const [newChatOpen, setNewChatOpen] = useState(false);
-  const [newChatRecipient, setNewChatRecipient] = useState('Ms. Nadia Mansour (Year 5 Pastoral)');
+  const [newChatRecipient, setNewChatRecipient] = useState(
+    isYoungStudent
+      ? 'Mrs. Lin (Year 3 Class Teacher)'
+      : 'Ms. Nadia Mansour (Year 5 Pastoral)'
+  );
   const [newChatCategory, setNewChatCategory] = useState<ChatThread['category']>('Teachers');
   const [newChatText, setNewChatText] = useState('');
 
   // Enforce authentic role-specific messaging visibility
   const availableThreads = threads.filter((t) => {
-    const isYoungStudent = user.role === 'Student' && (user.yearNumber ?? 10) <= 5;
     if (user.role === 'Student' || user.role === 'StudentAdmin') {
       if (t.category === 'Howl') return false;
       if (isYoungStudent && t.id === 'chat-davies') return false;
@@ -239,7 +243,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           </div>
           <p className="text-[11px] text-stone-400 flex items-center gap-1">
             <ShieldCheck className="w-3 h-3 text-[#1B4332]" />
-            <span>Protected by Nadeen Wolf auto-censor</span>
+            <span>Nadeen School verified messaging</span>
           </p>
         </form>
       </div>
@@ -317,7 +321,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               className="min-h-[40px] px-2.5 text-xs border border-stone-200 rounded-xl bg-white"
             >
               <option value="Teachers">Teacher</option>
-              <option value="Admin">School Admin</option>
+              {!isYoungStudent && <option value="Admin">School Admin</option>}
               <option value="Clubs">Club Coach</option>
             </select>
             <select
@@ -325,10 +329,19 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               onChange={(e) => setNewChatRecipient(e.target.value)}
               className="min-h-[40px] px-2.5 text-xs border border-stone-200 rounded-xl bg-white"
             >
-              <option>Ms. Nadia Mansour (Year 5 Pastoral)</option>
-              <option>School Admissions &amp; Reception</option>
-              <option>Coach Tariq (Athletics &amp; Swimming)</option>
-              <option>Mrs. Lin (Year 3 Class Teacher)</option>
+              {isYoungStudent ? (
+                <>
+                  <option>Mrs. Lin (Year 3 Class Teacher)</option>
+                  <option>School Nurse &amp; Pastoral Desk</option>
+                </>
+              ) : (
+                <>
+                  <option>Ms. Nadia Mansour (Year 5 Pastoral)</option>
+                  <option>School Admissions &amp; Reception</option>
+                  <option>Coach Tariq (Athletics &amp; Swimming)</option>
+                  <option>Mrs. Lin (Year 3 Class Teacher)</option>
+                </>
+              )}
             </select>
           </div>
           <div className="flex items-center gap-2">

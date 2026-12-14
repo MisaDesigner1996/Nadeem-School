@@ -9,13 +9,23 @@ import {
   GraduationCap,
   Heart,
   Share2,
+  Compass,
+  Radio,
 } from 'lucide-react';
 import { censorBadWords, NADEEN_ASSETS } from '../data/mockData';
-import type { ChatMessage, CircleAnnouncement, PackPost } from '../types/nadeen';
+import type {
+  BearSighting,
+  ChatMessage,
+  CircleAnnouncement,
+  LiveEventStream,
+  PackPost,
+} from '../types/nadeen';
 
 interface PublicLifeViewProps {
   posts: PackPost[];
   announcements: CircleAnnouncement[];
+  bears?: BearSighting[];
+  streams?: LiveEventStream[];
   enrollmentMessages: ChatMessage[];
   onSendEnrollmentMessage: (text: string) => void;
   onExitToLogin: () => void;
@@ -24,6 +34,8 @@ interface PublicLifeViewProps {
 export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
   posts,
   announcements,
+  bears = [],
+  streams = [],
   enrollmentMessages,
   onSendEnrollmentMessage,
   onExitToLogin,
@@ -34,6 +46,8 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
 
   const publicPosts = posts.filter((p) => p.isPublicFlagged && p.moderationStatus === 'published');
   const publicCircles = announcements.filter((a) => a.replicatedToMeta);
+  const publicBears = bears.filter((b) => b.replicatedToMeta);
+  const publicStreams = streams.filter((s) => s.replicatedToMeta);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,7 +151,7 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
             {publicCircles.length > 0 && (
               <section className="space-y-2.5">
                 <h3 className="text-sm font-semibold text-stone-900 px-1">
-                  Official Public Announcements
+                  School Announcements
                 </h3>
                 {publicCircles.map((item) => (
                   <article
@@ -145,10 +159,62 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
                     className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-1.5"
                   >
                     <p className="text-xs text-stone-500">
-                      {item.author} · {item.timestamp} · Shared to Public
+                      {item.author} · {item.timestamp} · Instagram &amp; Facebook
                     </p>
                     <h4 className="text-sm font-semibold text-[#1B4332]">{item.title}</h4>
                     <p className="text-sm text-stone-700 leading-relaxed">{item.body}</p>
+                  </article>
+                ))}
+              </section>
+            )}
+
+            {/* Public Meta-Replicated Bear & Now Highlights */}
+            {(publicBears.length > 0 || publicStreams.length > 0) && (
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold text-stone-900 px-1">
+                  Nadeen Bear &amp; Live Events
+                </h3>
+                {publicStreams.map((stream) => (
+                  <article
+                    key={stream.id}
+                    className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden"
+                  >
+                    <img
+                      src={stream.thumbnail}
+                      alt={stream.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-44 object-cover"
+                    />
+                    <div className="p-4 space-y-1">
+                      <p className="text-xs text-[#1B4332] font-semibold flex items-center gap-1">
+                        <Radio className="w-3.5 h-3.5 text-red-600" />
+                        <span>Nadeen Now · {stream.scheduledTime}</span>
+                      </p>
+                      <h4 className="text-sm font-semibold text-stone-900">{stream.title}</h4>
+                      <p className="text-xs text-stone-600">{stream.description}</p>
+                    </div>
+                  </article>
+                ))}
+                {publicBears.map((bear) => (
+                  <article
+                    key={bear.id}
+                    className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden"
+                  >
+                    <img
+                      src={bear.image}
+                      alt={bear.bearName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-44 object-cover"
+                    />
+                    <div className="p-4 space-y-1">
+                      <p className="text-xs text-[#1B4332] font-semibold flex items-center gap-1">
+                        <Compass className="w-3.5 h-3.5" />
+                        <span>
+                          Nadeen Bear · {bear.location}, {bear.country}
+                        </span>
+                      </p>
+                      <p className="text-sm text-stone-800">{bear.caption}</p>
+                    </div>
                   </article>
                 ))}
               </section>
@@ -281,11 +347,11 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
             </div>
             <div className="space-y-1.5">
               <h2 className="text-base font-semibold text-stone-900">
-                Closed Nadeen Community Access
+                Nadeen Community Member Area
               </h2>
               <p className="text-sm text-stone-600 leading-relaxed">
-                Nadeen Pack, Howl class groups, Nadeen Den documents, eSigning, and student photos
-                are strictly protected for authenticated parents, students, and staff.
+                Sign in with your parent, student, or staff account to access class updates,
+                messaging, report cards, permission forms, and lunch wallets.
               </p>
             </div>
             <button

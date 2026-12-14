@@ -23,11 +23,24 @@ import {
   AlertTriangle,
   Sparkles,
   Video,
+  Search,
+  Globe,
+  Clock,
+  ShieldCheck,
+  UserCheck,
+  Volume2,
+  VolumeX,
+  Pause,
+  Send,
+  ChevronRight,
+  ArrowLeft,
 } from 'lucide-react';
 import { censorBadWords, NADEEN_ASSETS } from '../data/mockData';
 import type {
   AfterSchoolActivity,
   BearSighting,
+  ChatThread,
+  ChildProfile,
   CircleAnnouncement,
   FeedSubSection,
   LiveEventStream,
@@ -40,6 +53,7 @@ import type {
 
 interface FeedTabProps {
   user: SessionUser;
+  childrenList?: ChildProfile[];
   subSection: FeedSubSection;
   onSubSectionChange: (next: FeedSubSection) => void;
   stories: StoryItem[];
@@ -50,6 +64,7 @@ interface FeedTabProps {
   streams: LiveEventStream[];
   activities: AfterSchoolActivity[];
   pupStudents: PupStudentLocation[];
+  chats?: ChatThread[];
   onToggleLikePost: (postId: string) => void;
   onAddComment: (postId: string, text: string) => void;
   onVotePoll: (pollId: string, optionId: string) => void;
@@ -65,16 +80,32 @@ interface FeedTabProps {
   onStudentAdminDecision: (postId: string, decision: 'approved' | 'rejected') => void;
   onTeacherValidateModeration: (postId: string, approve: boolean) => void;
   onCreateCircle: (title: string, body: string, targetGroup: string, tierOne: boolean) => void;
-  onAddBearSighting: (location: string, country: string, caption: string) => void;
+  onAcknowledgeCircle?: (circleId: string) => void;
+  onAddBearSighting: (location: string, country: string, caption: string, image?: string) => void;
   onToggleLikeBear: (bearId: string) => void;
-  onToggleEnrollActivity: (activityId: string) => void;
+  onToggleEnrollActivity: (
+    activityId: string,
+    details?: { childName: string; pickupMethod: string; medicalNote?: string }
+  ) => void;
+  onCreateActivity?: (draft: {
+    name: string;
+    dayTime: string;
+    coach: string;
+    location: string;
+    yearRange: string;
+    capacity: number;
+  }) => void;
   onOpenLockScreenPreview: (circle: CircleAnnouncement) => void;
   onUpdatePupStudentStatus: (studentId: string) => void;
   onSimulatePupMovement?: () => void;
+  onToggleMetaCircle?: (circleId: string) => void;
+  onToggleMetaBear?: (bearId: string) => void;
+  onToggleMetaStream?: (streamId: string) => void;
 }
 
 export const FeedTab: React.FC<FeedTabProps> = ({
   user,
+  childrenList = [],
   subSection,
   onSubSectionChange,
   stories,
@@ -85,6 +116,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
   streams,
   activities,
   pupStudents,
+  chats = [],
   onToggleLikePost,
   onAddComment,
   onVotePoll,
@@ -94,12 +126,17 @@ export const FeedTab: React.FC<FeedTabProps> = ({
   onStudentAdminDecision,
   onTeacherValidateModeration,
   onCreateCircle,
+  onAcknowledgeCircle,
   onAddBearSighting,
   onToggleLikeBear,
   onToggleEnrollActivity,
+  onCreateActivity,
   onOpenLockScreenPreview,
   onUpdatePupStudentStatus,
   onSimulatePupMovement,
+  onToggleMetaCircle,
+  onToggleMetaBear,
+  onToggleMetaStream,
 }) => {
   const [activeStory, setActiveStory] = useState<StoryItem | null>(null);
   const [securityToast, setSecurityToast] = useState('');
@@ -135,10 +172,58 @@ export const FeedTab: React.FC<FeedTabProps> = ({
   const [bearLoc, setBearLoc] = useState('');
   const [bearCountry, setBearCountry] = useState('Bahrain');
   const [bearCaption, setBearCaption] = useState('');
+  const [bearImageChoice, setBearImageChoice] = useState<string>(NADEEN_ASSETS.nadeenBear);
+  const [activeBearModalId, setActiveBearModalId] = useState<string | null>(null);
 
-  // Now state
-  const [playingStreamId, setPlayingStreamId] = useState<string | null>(null);
+  // Now live stream player state
+  const [activeStreamModalId, setActiveStreamModalId] = useState<string | null>(null);
+  const [streamPlaying, setStreamPlaying] = useState(true);
+  const [streamMuted, setStreamMuted] = useState(false);
+  const [streamCommentDraft, setStreamCommentDraft] = useState('');
+  const [streamComments, setStreamComments] = useState<
+    Record<string, { id: string; author: string; text: string; time: string }[]>
+  >({
+    'stream-1': [
+      {
+        id: 'sc-1',
+        author: 'Noora Al-Khalifa',
+        text: 'Go Muharraq Emerald! Great sportsmanship on the relay track.',
+        time: '2m ago',
+      },
+      {
+        id: 'sc-2',
+        author: 'Mr. Davies',
+        text: 'Year 5 boys final starting in Lane 3 shortly.',
+        time: '1m ago',
+      },
+    ],
+  });
+  const [streamReactions, setStreamReactions] = useState<Record<string, number>>({
+    'stream-1': 64,
+    'stream-2': 12,
+  });
   const [remindedStreamIds, setRemindedStreamIds] = useState<Record<string, boolean>>({});
+
+  // Join multi-step registration & management state
+  const [activeActivityId, setActiveActivityId] = useState<string | null>(null);
+  const [joinStep, setJoinStep] = useState<
+    'details' | 'form' | 'confirmed' | 'manage' | 'withdraw' | 'roster'
+  >('details');
+  const [joinChildName, setJoinChildName] = useState('');
+  const [joinPickupMethod, setJoinPickupMethod] = useState('Parent Pickup · Main Gate');
+  const [joinMedicalNote, setJoinMedicalNote] = useState('');
+  const [joinConsent, setJoinConsent] = useState(true);
+  const [withdrawReason, setWithdrawReason] = useState('Schedule clash with another activity');
+  const [clubFormOpen, setClubFormOpen] = useState(false);
+  const [clubName, setClubName] = useState('');
+  const [clubDayTime, setClubDayTime] = useState('Wed · 2:45–3:45 PM');
+  const [clubLocation, setClubLocation] = useState('Innovation Studio');
+  const [clubYearRange, setClubYearRange] = useState('Years 4–9');
+  const [clubCapacity, setClubCapacity] = useState('18');
+
+  // Admin Global Search modal state
+  const [adminSearchOpen, setAdminSearchOpen] = useState(false);
+  const [adminSearchQuery, setAdminSearchQuery] = useState('');
 
   // Pup Tracker state
   const [selectedPupId, setSelectedPupId] = useState<string>(pupStudents[5]?.id || pupStudents[0]?.id);
@@ -153,6 +238,48 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       'Privacy Protection: Copying, downloading, or sharing student photos outside Nadeen Wolf is restricted.'
     );
     window.setTimeout(() => setSecurityToast(''), 3600);
+  };
+
+  const showActionFeedback = (msg: string) => {
+    setPostFeedback(msg);
+    window.setTimeout(() => {
+      setPostFeedback((curr) => (curr === msg ? '' : curr));
+    }, 3800);
+  };
+
+  const activeActivity = activities.find((a) => a.id === activeActivityId) || null;
+  const activeStreamModal = streams.find((s) => s.id === activeStreamModalId) || null;
+  const activeBearModal = bears.find((b) => b.id === activeBearModalId) || null;
+
+  const getConflictingActivity = (act: AfterSchoolActivity) => {
+    const dayTokens = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].filter((d) =>
+      act.dayTime.includes(d)
+    );
+    return activities.find(
+      (other) =>
+        other.enrolled &&
+        other.id !== act.id &&
+        dayTokens.some((d) => other.dayTime.includes(d))
+    );
+  };
+
+  const openActivityFlow = (
+    act: AfterSchoolActivity,
+    preferredStep?: 'details' | 'form' | 'manage' | 'roster'
+  ) => {
+    const defaultChild =
+      childrenList.length > 0
+        ? `${childrenList[0].fullName} (${childrenList[0].yearLabel})`
+        : user.role === 'Student' || user.role === 'StudentAdmin'
+        ? `${user.name} (Year ${user.yearNumber})`
+        : 'Layla Al-Khalifa (Year 5)';
+    setActiveActivityId(act.id);
+    setJoinChildName(act.enrolledChildName || defaultChild);
+    setJoinPickupMethod(act.pickupMethod || 'Parent Pickup · Main Gate');
+    setJoinMedicalNote(act.medicalNote || '');
+    setJoinConsent(true);
+    setWithdrawReason('Schedule clash with another activity');
+    setJoinStep(preferredStep || (act.enrolled ? 'manage' : 'details'));
   };
 
   const visibleSubTabs: { id: FeedSubSection; label: string }[] = [
@@ -302,6 +429,17 @@ export const FeedTab: React.FC<FeedTabProps> = ({
     <div className="space-y-4">
       {/* Sub-navigation bar for Feed Modules */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        {isTeacher && (
+          <button
+            type="button"
+            onClick={() => setAdminSearchOpen(true)}
+            aria-label="Search all posts and comments"
+            className="min-h-[40px] px-3 rounded-xl bg-white border border-stone-200 hover:border-[#1B4332] text-[#1B4332] text-xs font-semibold flex items-center gap-1.5 shrink-0"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Search</span>
+          </button>
+        )}
         {visibleSubTabs.map((item) => {
           const active = subSection === item.id;
           const badgeCount =
@@ -353,17 +491,16 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       {/* ================= THE PACK ================= */}
       {subSection === 'Pack' && (
         <>
-          {/* Year-Tier Safety Notice for Young Students */}
+          {/* Class Space Header for Young Students */}
           {isYoungStudent && (
             <div className="rounded-2xl bg-[#F6F0E3] border border-[#C6A464]/40 px-4 py-3 text-xs text-stone-800 flex items-start gap-2.5">
               <Lock className="w-4 h-4 text-[#1B4332] shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-[#1B4332]">
-                  Class {user.classCode} Guided Social Space
+                  Class {user.classCode} Feed
                 </p>
                 <p className="text-stone-600 mt-0.5">
-                  Posts here are restricted strictly to your Year {user.yearNumber} class and teacher
-                  for safe digital citizenship learning.
+                  Shared with your Year {user.yearNumber} classmates and Mrs. Lin.
                 </p>
               </div>
             </div>
@@ -430,7 +567,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                 rows={3}
                 value={newPostText}
                 onChange={(e) => setNewPostText(e.target.value)}
-                placeholder="Write a respectful campus update... (AI safety filter & bad-word auto-censor active)"
+                placeholder="Share a campus update with the community..."
                 className="w-full p-3 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-[#1B4332]"
               />
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
@@ -778,7 +915,10 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                               <button
                                 key={opt.id}
                                 type="button"
-                                onClick={() => onVotePoll(embeddedPoll.id, opt.id)}
+                                onClick={() => {
+                                  onVotePoll(embeddedPoll.id, opt.id);
+                                  showActionFeedback(`Vote recorded for "${opt.label}".`);
+                                }}
                                 className={`w-full text-left rounded-xl p-2.5 border transition-colors ${
                                   selected
                                     ? 'border-[#1B4332] bg-[#1B4332]/5'
@@ -841,6 +981,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                 setCircleTitle('');
                 setCircleBody('');
                 setCircleFormOpen(false);
+                showActionFeedback(`Circle notice sent to ${circleTarget}.`);
               }}
               className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3"
             >
@@ -917,7 +1058,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                 >
                   {showAr ? circle.bodyAr : circle.body}
                 </p>
-                <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -927,16 +1068,57 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   >
                     {showAr ? 'View in English' : 'Translate to Arabic'}
                   </button>
-                  {circle.tierOneAlert && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenLockScreenPreview(circle)}
-                      className="min-h-[36px] px-3 rounded-lg bg-[#EFECE5] text-stone-800 text-xs font-semibold flex items-center gap-1.5 hover:bg-[#e5e0d4]"
-                    >
-                      <Bell className="w-3.5 h-3.5 text-[#1B4332]" />
-                      <span>Preview Lock-Screen Alert</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {isTeacher && onToggleMetaCircle && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onToggleMetaCircle(circle.id);
+                          showActionFeedback(
+                            circle.replicatedToMeta
+                              ? 'Removed from public IG / FB feed.'
+                              : 'Shared notice to Nadeen School Instagram & Facebook.'
+                          );
+                        }}
+                        className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 ${
+                          circle.replicatedToMeta
+                            ? 'bg-[#1B4332] text-white'
+                            : 'bg-[#F5F4F0] text-stone-700 hover:bg-stone-200'
+                        }`}
+                      >
+                        <Globe className="w-3 h-3" />
+                        <span>{circle.replicatedToMeta ? 'IG & FB Live ✓' : 'Share IG / FB'}</span>
+                      </button>
+                    )}
+                    {onAcknowledgeCircle && (
+                      <button
+                        type="button"
+                        disabled={circle.acknowledged}
+                        onClick={() => {
+                          onAcknowledgeCircle(circle.id);
+                          showActionFeedback('Read receipt confirmed with Nadeen Administration.');
+                        }}
+                        className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 ${
+                          circle.acknowledged
+                            ? 'bg-[#1B4332]/10 text-[#1B4332]'
+                            : 'bg-[#F5F4F0] text-stone-700 hover:bg-stone-200'
+                        }`}
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>{circle.acknowledged ? 'Acknowledged ✓' : 'Acknowledge'}</span>
+                      </button>
+                    )}
+                    {circle.tierOneAlert && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenLockScreenPreview(circle)}
+                        className="min-h-[36px] px-3 rounded-lg bg-[#EFECE5] text-stone-800 text-xs font-semibold flex items-center gap-1.5 hover:bg-[#e5e0d4]"
+                      >
+                        <Bell className="w-3.5 h-3.5 text-[#1B4332]" />
+                        <span>Preview Lock Alert</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -969,10 +1151,11 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                 e.preventDefault();
                 if (!bearLoc.trim() || !bearCaption.trim()) return;
                 const { censored } = censorBadWords(bearCaption.trim());
-                onAddBearSighting(bearLoc.trim(), bearCountry.trim(), censored);
+                onAddBearSighting(bearLoc.trim(), bearCountry.trim(), censored, bearImageChoice);
                 setBearLoc('');
                 setBearCaption('');
                 setBearFormOpen(false);
+                showActionFeedback('Nadeen Bear sighting shared to the community gallery.');
               }}
               className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5"
             >
@@ -991,6 +1174,27 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   placeholder="Country"
                   className="min-h-[42px] px-3 text-sm border border-stone-200 rounded-xl"
                 />
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <span className="text-xs text-stone-500 shrink-0">Photo:</span>
+                {[
+                  { label: 'Bear Travel', img: NADEEN_ASSETS.nadeenBear },
+                  { label: 'Campus Field', img: NADEEN_ASSETS.sportsDay },
+                  { label: 'STEM Lab', img: NADEEN_ASSETS.codingClub },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setBearImageChoice(opt.img)}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium border whitespace-nowrap shrink-0 ${
+                      bearImageChoice === opt.img
+                        ? 'bg-[#1B4332]/10 border-[#1B4332] text-[#1B4332]'
+                        : 'border-stone-200 text-stone-600'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
               <textarea
                 rows={2}
@@ -1011,14 +1215,29 @@ export const FeedTab: React.FC<FeedTabProps> = ({
           {bears.map((b) => (
             <article
               key={b.id}
-              className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden"
+              onCopy={(e) => {
+                e.preventDefault();
+                triggerSecurityWarning();
+              }}
+              className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden select-none"
             >
-              <img
-                src={b.image}
-                alt={b.bearName}
-                referrerPolicy="no-referrer"
-                className="w-full h-52 object-cover"
-              />
+              <button
+                type="button"
+                onClick={() => setActiveBearModalId(b.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  triggerSecurityWarning();
+                }}
+                className="w-full block text-left"
+              >
+                <img
+                  src={b.image}
+                  alt={b.bearName}
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="w-full h-52 object-cover pointer-events-none"
+                />
+              </button>
               <div className="p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs text-stone-500">
                   <span className="flex items-center gap-1 font-medium text-[#1B4332]">
@@ -1028,16 +1247,32 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   <span>{b.dateLabel}</span>
                 </div>
                 <p className="text-sm text-stone-800 leading-relaxed">{b.caption}</p>
-                <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
-                  <span>{b.submittedBy}</span>
-                  <button
-                    type="button"
-                    onClick={() => onToggleLikeBear(b.id)}
-                    className="flex items-center gap-1 font-medium text-[#1B4332] tabular-nums"
-                  >
-                    <Heart className={`w-4 h-4 ${b.likedByMe ? 'fill-[#1B4332]' : ''}`} />
-                    <span>{b.likes}</span>
-                  </button>
+                <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2 text-xs text-stone-500">
+                  <span className="truncate">{b.submittedBy}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isTeacher && onToggleMetaBear && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleMetaBear(b.id)}
+                        className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 ${
+                          b.replicatedToMeta
+                            ? 'bg-[#1B4332] text-white'
+                            : 'bg-[#F5F4F0] text-stone-700'
+                        }`}
+                      >
+                        <Globe className="w-3 h-3" />
+                        <span>{b.replicatedToMeta ? 'IG & FB ✓' : 'IG / FB'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onToggleLikeBear(b.id)}
+                      className="flex items-center gap-1 font-medium text-[#1B4332] tabular-nums"
+                    >
+                      <Heart className={`w-4 h-4 ${b.likedByMe ? 'fill-[#1B4332]' : ''}`} />
+                      <span>{b.likes}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
@@ -1051,80 +1286,83 @@ export const FeedTab: React.FC<FeedTabProps> = ({
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4">
             <h2 className="text-base font-semibold text-stone-900">Nadeen Now · Live Streams</h2>
             <p className="text-xs text-stone-500 mt-0.5">
-              Private Vimeo school broadcasts — inaccessible outside Nadeen Wolf
+              Live campus broadcasts &amp; upcoming school events
             </p>
           </div>
 
-          {streams.map((stream) => {
-            const isPlaying = playingStreamId === stream.id;
-            return (
-              <article
-                key={stream.id}
-                className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden"
-              >
-                <div className="relative h-52 bg-[#0F271D]">
-                  <img
-                    src={stream.thumbnail}
-                    alt={stream.title}
-                    referrerPolicy="no-referrer"
-                    className={`w-full h-full object-cover ${isPlaying ? 'opacity-45' : 'opacity-85'}`}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                  <div className="absolute top-3 left-3 flex items-center gap-2 text-xs font-semibold text-white">
-                    <span
-                      className={`px-2.5 py-1 rounded-lg ${
-                        stream.status === 'Live' ? 'bg-red-600' : 'bg-stone-800/90'
-                      }`}
-                    >
-                      {stream.status}
+          {streams.map((stream) => (
+            <article
+              key={stream.id}
+              className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden"
+            >
+              <div className="relative h-52 bg-[#0F271D]">
+                <img
+                  src={stream.thumbnail}
+                  alt={stream.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover opacity-85"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                <div className="absolute top-3 left-3 flex items-center gap-2 text-xs font-semibold text-white">
+                  <span
+                    className={`px-2.5 py-1 rounded-lg ${
+                      stream.status === 'Live' ? 'bg-red-600' : 'bg-stone-800/90'
+                    }`}
+                  >
+                    {stream.status}
+                  </span>
+                  {stream.status === 'Live' && (
+                    <span className="tabular-nums bg-black/50 px-2.5 py-1 rounded-lg">
+                      {stream.viewerCount} watching
                     </span>
-                    {stream.status === 'Live' && (
-                      <span className="tabular-nums bg-black/50 px-2.5 py-1 rounded-lg">
-                        {stream.viewerCount} watching
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPlayingStreamId((curr) => (curr === stream.id ? null : stream.id))
-                      }
-                      className="min-h-[48px] px-5 rounded-full bg-white/95 text-[#1B4332] text-xs font-bold flex items-center gap-2 shadow-lg hover:bg-white transition-colors"
-                    >
-                      {isPlaying ? (
-                        <>
-                          <Radio className="w-4 h-4 text-red-600" />
-                          <span>Streaming Secure Vimeo Feed · Stop</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-4 h-4 fill-current" />
-                          <span>{stream.status === 'Live' ? 'Watch Live Stream' : 'Preview Broadcast'}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  <div className="absolute bottom-3 left-4 right-4 text-white">
-                    <p className="text-xs text-[#D4B77E]">
-                      {stream.category} · {stream.scheduledTime}
-                    </p>
-                    <h3 className="text-sm font-semibold">{stream.title}</h3>
-                  </div>
+                  )}
                 </div>
-                <div className="p-4 text-xs text-stone-600 flex items-center justify-between gap-2">
+
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveStreamModalId(stream.id);
+                      setStreamPlaying(true);
+                    }}
+                    className="min-h-[48px] px-5 rounded-full bg-white/95 text-[#1B4332] text-xs font-bold flex items-center gap-2 shadow-lg hover:bg-white transition-colors"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>{stream.status === 'Live' ? 'Watch Live Stream' : 'Preview Broadcast'}</span>
+                  </button>
+                </div>
+
+                <div className="absolute bottom-3 left-4 right-4 text-white">
+                  <p className="text-xs text-[#D4B77E]">
+                    {stream.category} · {stream.scheduledTime}
+                  </p>
+                  <h3 className="text-sm font-semibold">{stream.title}</h3>
+                </div>
+              </div>
+              <div
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  triggerSecurityWarning();
+                }}
+                className="p-4 text-xs text-stone-600 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
                   <span>{stream.description}</span>
                   {stream.status === 'Upcoming' ? (
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        const already = !!remindedStreamIds[stream.id];
                         setRemindedStreamIds((prev) => ({
                           ...prev,
-                          [stream.id]: !prev[stream.id],
-                        }))
-                      }
+                          [stream.id]: !already,
+                        }));
+                        showActionFeedback(
+                          already
+                            ? `Reminder removed for ${stream.title}.`
+                            : `Reminder scheduled: we'll notify you 15 mins before ${stream.title}.`
+                        );
+                      }}
                       className={`min-h-[34px] px-3 rounded-lg text-[11px] font-semibold shrink-0 ${
                         remindedStreamIds[stream.id]
                           ? 'bg-[#1B4332] text-white'
@@ -1135,21 +1373,46 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                     </button>
                   ) : (
                     <span className="font-mono text-[11px] text-stone-400 shrink-0">
-                      {stream.vimeoPrivateId}
+                      Vimeo HD
                     </span>
                   )}
                 </div>
-              </article>
-            );
-          })}
+                {isTeacher && onToggleMetaStream && (
+                  <div className="pt-2 border-t border-stone-100 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onToggleMetaStream(stream.id);
+                        showActionFeedback(
+                          stream.replicatedToMeta
+                            ? 'Removed broadcast from public IG / FB feed.'
+                            : 'Shared live stream to Nadeen School Instagram & Facebook.'
+                        );
+                      }}
+                      className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 ${
+                        stream.replicatedToMeta
+                          ? 'bg-[#1B4332] text-white'
+                          : 'bg-[#F5F4F0] text-stone-700'
+                      }`}
+                    >
+                      <Globe className="w-3 h-3" />
+                      <span>
+                        {stream.replicatedToMeta ? 'IG & FB Live ✓' : 'Share to IG / FB'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
         </section>
       )}
 
       {/* ================= NADEEN JOIN (AFTER-SCHOOL ACTIVITIES) ================= */}
       {subSection === 'Join' && (
         <section className="space-y-3">
-          <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-stone-900">
                   Nadeen Join · After-School Activities
@@ -1158,49 +1421,189 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   Sign up and manage weekly extracurricular schedules
                 </p>
               </div>
-              <span className="text-xs font-semibold text-[#1B4332] tabular-nums">
-                {activities.filter((a) => a.enrolled).length} Active
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs font-semibold text-[#1B4332] tabular-nums">
+                  {activities.filter((a) => a.enrolled).length} Active
+                </span>
+                {isTeacher && onCreateActivity && (
+                  <button
+                    type="button"
+                    onClick={() => setClubFormOpen((v) => !v)}
+                    className="min-h-[36px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>New Club</span>
+                  </button>
+                )}
+              </div>
             </div>
+
             {activities.some((a) => a.enrolled) && (
-              <div className="rounded-xl bg-[#F6F0E3] px-3 py-2 text-[11px] text-stone-700">
-                <strong>My Weekly Schedule:</strong>{' '}
+              <div className="rounded-xl bg-[#F6F0E3] px-3 py-2 text-[11px] text-stone-700 space-y-1">
+                <p className="font-semibold text-[#1B4332]">My Weekly Schedule</p>
                 {activities
                   .filter((a) => a.enrolled)
-                  .map((a) => `${a.name} (${a.dayTime})`)
-                  .join(' · ')}
+                  .map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => openActivityFlow(a, 'manage')}
+                      className="w-full text-left flex items-center justify-between gap-2 py-0.5 hover:underline"
+                    >
+                      <span className="truncate">
+                        {a.name} ({a.dayTime})
+                      </span>
+                      <span className="text-[#1B4332] font-semibold shrink-0">Pass →</span>
+                    </button>
+                  ))}
               </div>
             )}
           </div>
 
-          {activities.map((act) => (
-            <article
-              key={act.id}
-              className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-3"
+          {clubFormOpen && isTeacher && onCreateActivity && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!clubName.trim()) return;
+                onCreateActivity({
+                  name: clubName.trim(),
+                  dayTime: clubDayTime.trim() || 'Wed · 2:45–3:45 PM',
+                  coach: user.name,
+                  location: clubLocation.trim() || 'Dilmunia Campus',
+                  yearRange: clubYearRange.trim() || 'Years 4–9',
+                  capacity: Math.max(8, Number(clubCapacity) || 18),
+                });
+                setClubName('');
+                setClubFormOpen(false);
+                showActionFeedback('Published new extracurricular club to Nadeen Join.');
+              }}
+              className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5"
             >
-              <div className="min-w-0 space-y-1">
-                <h3 className="text-sm font-semibold text-stone-900 truncate">{act.name}</h3>
-                <p className="text-xs text-stone-600 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
-                  <span>{act.dayTime}</span>
-                </p>
-                <p className="text-xs text-stone-500 tabular-nums">
-                  {act.location} · {act.yearRange} · {act.enrolledCount}/{act.capacity} spots
-                </p>
+              <h3 className="text-sm font-semibold text-stone-900">Create After-School Club</h3>
+              <input
+                type="text"
+                value={clubName}
+                onChange={(e) => setClubName(e.target.value)}
+                placeholder="Club name (e.g. Junior Orchestra)"
+                className="w-full min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={clubDayTime}
+                  onChange={(e) => setClubDayTime(e.target.value)}
+                  placeholder="Day & time"
+                  className="min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl"
+                />
+                <input
+                  type="text"
+                  value={clubLocation}
+                  onChange={(e) => setClubLocation(e.target.value)}
+                  placeholder="Room / pitch"
+                  className="min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={clubYearRange}
+                  onChange={(e) => setClubYearRange(e.target.value)}
+                  placeholder="Year range"
+                  className="min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl"
+                />
+                <input
+                  type="number"
+                  min={6}
+                  max={40}
+                  value={clubCapacity}
+                  onChange={(e) => setClubCapacity(e.target.value)}
+                  placeholder="Capacity"
+                  className="min-h-[40px] px-3 text-xs font-mono border border-stone-200 rounded-xl"
+                />
               </div>
               <button
-                type="button"
-                onClick={() => onToggleEnrollActivity(act.id)}
-                className={`min-h-[42px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  act.enrolled
-                    ? 'bg-[#EFECE5] text-[#1B4332] border border-[#1B4332]/25'
-                    : 'bg-[#1B4332] text-white hover:bg-[#143325]'
-                }`}
+                type="submit"
+                className="w-full min-h-[42px] rounded-xl bg-[#1B4332] text-white text-xs font-semibold"
               >
-                {act.enrolled ? 'Enrolled ✓' : 'Sign Up'}
+                Publish Club to Nadeen Join
               </button>
-            </article>
-          ))}
+            </form>
+          )}
+
+          {activities.map((act) => {
+            const spotsLeft = Math.max(0, act.capacity - act.enrolledCount);
+            const conflict = !act.enrolled ? getConflictingActivity(act) : undefined;
+            return (
+              <article
+                key={act.id}
+                className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openActivityFlow(act)}
+                    className="min-w-0 space-y-1 text-left flex-1"
+                  >
+                    <h3 className="text-sm font-semibold text-stone-900 truncate">{act.name}</h3>
+                    <p className="text-xs text-stone-600 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+                      <span>{act.dayTime}</span>
+                    </p>
+                    <p className="text-xs text-stone-500 tabular-nums">
+                      {act.location} · {act.yearRange} · {spotsLeft} spots left
+                    </p>
+                  </button>
+
+                  {isTeacher ? (
+                    <button
+                      type="button"
+                      onClick={() => openActivityFlow(act, 'roster')}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-[#EFECE5] text-[#1B4332] text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Roster ({act.enrolledCount})</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openActivityFlow(act)}
+                      className={`min-h-[42px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1 ${
+                        act.enrolled
+                          ? 'bg-[#EFECE5] text-[#1B4332] border border-[#1B4332]/25'
+                          : 'bg-[#1B4332] text-white hover:bg-[#143325]'
+                      }`}
+                    >
+                      <span>{act.enrolled ? 'Enrolled ✓' : 'Sign Up'}</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {act.enrolled && act.enrolledChildName && (
+                  <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-600">
+                    <span>
+                      Pass <strong className="font-mono text-[#1B4332]">{act.passCode}</strong> ·{' '}
+                      {act.pickupMethod}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openActivityFlow(act, 'manage')}
+                      className="font-semibold text-[#1B4332] hover:underline"
+                    >
+                      Manage
+                    </button>
+                  </div>
+                )}
+
+                {!act.enrolled && conflict && (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Overlaps with {conflict.name}</span>
+                  </p>
+                )}
+              </article>
+            );
+          })}
         </section>
       )}
 
@@ -1210,19 +1613,19 @@ export const FeedTab: React.FC<FeedTabProps> = ({
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-1">
             <h2 className="text-base font-semibold text-stone-900">
               {isStudentAdmin
-                ? 'Student Admin Supervised Moderation'
-                : 'Teacher & Social Admin Validation Queue'}
+                ? 'Student Admin Review Queue'
+                : 'Moderation Validation Queue'}
             </h2>
             <p className="text-xs text-stone-600 leading-relaxed">
               {isStudentAdmin
-                ? 'Review AI-flagged student drafts. Your recommendations remain queued for Social Admin validation before taking effect.'
-                : 'Validate Student Admin moderation recommendations or release posts directly.'}
+                ? 'Review flagged drafts and submit your recommendation for staff approval.'
+                : 'Approve or decline flagged community drafts and Student Admin recommendations.'}
             </p>
           </div>
 
           {moderationQueuePosts.length === 0 ? (
             <div className="bg-white rounded-2xl border border-stone-200/80 p-6 text-center text-sm text-stone-600">
-              All AI-flagged posts have been reviewed.
+              Moderation queue is clear.
             </div>
           ) : (
             moderationQueuePosts.map((item) => (
@@ -1481,20 +1884,31 @@ export const FeedTab: React.FC<FeedTabProps> = ({
         </section>
       )}
 
-      {/* Story Modal */}
+      {/* Story Modal (contained inside phone frame) */}
       {activeStory && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onCopy={(e) => {
+            e.preventDefault();
+            triggerSecurityWarning();
+          }}
+          className="absolute inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 select-none"
         >
           <div className="w-full max-w-sm bg-white rounded-3xl overflow-hidden shadow-2xl">
-            <div className="relative h-72 bg-stone-900">
+            <div
+              onContextMenu={(e) => {
+                e.preventDefault();
+                triggerSecurityWarning();
+              }}
+              className="relative h-72 bg-stone-900"
+            >
               <img
                 src={activeStory.image}
                 alt={activeStory.title}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none"
               />
               <button
                 type="button"
@@ -1522,6 +1936,808 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                 <span>Done</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bear Sighting Protected Photo Modal */}
+      {activeBearModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onCopy={(e) => {
+            e.preventDefault();
+            triggerSecurityWarning();
+          }}
+          className="absolute inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+        >
+          <div className="w-full max-w-sm bg-white rounded-3xl overflow-hidden shadow-2xl">
+            <div
+              onContextMenu={(e) => {
+                e.preventDefault();
+                triggerSecurityWarning();
+              }}
+              className="relative h-64 bg-stone-900"
+            >
+              <img
+                src={activeBearModal.image}
+                alt={activeBearModal.bearName}
+                referrerPolicy="no-referrer"
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none"
+              />
+              <button
+                type="button"
+                onClick={() => setActiveBearModalId(null)}
+                aria-label="Close Bear photo"
+                className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[#1B4332] flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" />
+                <span>
+                  {activeBearModal.location}, {activeBearModal.country} · {activeBearModal.dateLabel}
+                </span>
+              </p>
+              <p className="text-sm text-stone-800 leading-relaxed">{activeBearModal.caption}</p>
+              <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
+                <span>Shared by {activeBearModal.submittedBy}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggleLikeBear(activeBearModal.id)}
+                  className="flex items-center gap-1 font-semibold text-[#1B4332] tabular-nums"
+                >
+                  <Heart className={`w-4 h-4 ${activeBearModal.likedByMe ? 'fill-[#1B4332]' : ''}`} />
+                  <span>{activeBearModal.likes}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Frame Nadeen Now Live Stream Player Modal */}
+      {activeStreamModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            triggerSecurityWarning();
+          }}
+          className="absolute inset-0 z-50 bg-[#0D1F17] text-white flex flex-col overflow-hidden select-none"
+        >
+          <header className="px-3.5 h-14 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveStreamModalId(null)}
+              className="min-h-[36px] px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Leave</span>
+            </button>
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <span
+                className={`px-2 py-0.5 rounded-md ${
+                  activeStreamModal.status === 'Live' ? 'bg-red-600' : 'bg-[#C6A464]'
+                }`}
+              >
+                {activeStreamModal.status}
+              </span>
+              {activeStreamModal.status === 'Live' && (
+                <span className="tabular-nums text-white/80">
+                  {activeStreamModal.viewerCount} watching
+                </span>
+              )}
+            </div>
+          </header>
+
+          <div className="relative h-56 bg-black shrink-0">
+            <img
+              src={activeStreamModal.thumbnail}
+              alt={activeStreamModal.title}
+              referrerPolicy="no-referrer"
+              draggable={false}
+              className={`w-full h-full object-cover pointer-events-none transition-opacity ${
+                streamPlaying ? 'opacity-90' : 'opacity-45'
+              }`}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+            <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStreamPlaying((p) => !p)}
+                  className="w-9 h-9 rounded-full bg-white text-[#1B4332] flex items-center justify-center shadow"
+                  aria-label={streamPlaying ? 'Pause stream' : 'Play stream'}
+                >
+                  {streamPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStreamMuted((m) => !m)}
+                  className="w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
+                  aria-label={streamMuted ? 'Unmute stream' : 'Mute stream'}
+                >
+                  {streamMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+                <span className="text-[11px] font-mono text-white/85">
+                  {streamPlaying ? 'Vimeo Secure · 1080p' : 'Paused'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setStreamReactions((prev) => ({
+                    ...prev,
+                    [activeStreamModal.id]: (prev[activeStreamModal.id] || 0) + 1,
+                  }))
+                }
+                className="min-h-[34px] px-3 rounded-full bg-[#C6A464] text-white text-xs font-semibold flex items-center gap-1"
+              >
+                <Heart className="w-3.5 h-3.5 fill-current" />
+                <span className="tabular-nums">{streamReactions[activeStreamModal.id] || 18}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3.5 border-b border-white/10 space-y-1 shrink-0">
+            <p className="text-[11px] text-[#D4B77E]">
+              {activeStreamModal.category} · {activeStreamModal.scheduledTime}
+            </p>
+            <h3 className="text-sm font-semibold">{activeStreamModal.title}</h3>
+            <p className="text-xs text-white/75">{activeStreamModal.description}</p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+            <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wider">
+              Live Community Chat
+            </p>
+            {(streamComments[activeStreamModal.id] || []).length === 0 ? (
+              <p className="text-xs text-white/60">No comments yet. Send a cheering message below.</p>
+            ) : (
+              (streamComments[activeStreamModal.id] || []).map((c) => (
+                <div key={c.id} className="rounded-xl bg-white/10 px-3 py-2 text-xs space-y-0.5">
+                  <p className="font-semibold text-[#D4B77E]">
+                    {c.author} <span className="font-normal text-white/50">· {c.time}</span>
+                  </p>
+                  <p className="text-white/95">{c.text}</p>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!streamCommentDraft.trim()) return;
+              const { censored } = censorBadWords(streamCommentDraft.trim());
+              setStreamComments((prev) => ({
+                ...prev,
+                [activeStreamModal.id]: [
+                  ...(prev[activeStreamModal.id] || []),
+                  {
+                    id: `sc-${Date.now()}`,
+                    author: user.name,
+                    text: censored,
+                    time: 'Just now',
+                  },
+                ],
+              }));
+              setStreamCommentDraft('');
+            }}
+            className="p-3 border-t border-white/10 bg-[#0A1812] flex items-center gap-2 shrink-0"
+          >
+            <input
+              type="text"
+              value={streamCommentDraft}
+              onChange={(e) => setStreamCommentDraft(e.target.value)}
+              placeholder="Send a live cheering message..."
+              className="flex-1 min-h-[40px] px-3 rounded-xl bg-white/10 text-xs text-white placeholder:text-white/50 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#C6A464] text-white text-xs font-semibold flex items-center gap-1"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Send</span>
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Nadeen Join Multi-Step Registration, Pass Management & Withdrawal Flow */}
+      {activeActivity && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="absolute inset-0 z-50 bg-[#F5F4F0] flex flex-col overflow-hidden"
+        >
+          <header className="bg-white border-b border-stone-200 px-3.5 h-14 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (joinStep === 'form') setJoinStep('details');
+                  else if (joinStep === 'withdraw') setJoinStep('manage');
+                  else setActiveActivityId(null);
+                }}
+                aria-label="Back"
+                className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center hover:bg-stone-100 shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 text-stone-800" />
+              </button>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#1B4332]">Nadeen Join</p>
+                <h3 className="text-sm font-semibold text-stone-900 truncate">
+                  {activeActivity.name}
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveActivityId(null)}
+              aria-label="Close"
+              className="p-2 rounded-xl hover:bg-stone-100"
+            >
+              <X className="w-4 h-4 text-stone-700" />
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Step 1: Details & Conflict Check */}
+            {joinStep === 'details' && (() => {
+              const conflict = getConflictingActivity(activeActivity);
+              const spotsLeft = Math.max(0, activeActivity.capacity - activeActivity.enrolledCount);
+              const fillPct = Math.min(
+                100,
+                Math.round((activeActivity.enrolledCount / activeActivity.capacity) * 100)
+              );
+              return (
+                <>
+                  <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#1B4332]">
+                        {activeActivity.yearRange}
+                      </span>
+                      <span className="text-xs font-medium text-stone-500 tabular-nums">
+                        {spotsLeft} of {activeActivity.capacity} spots open
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-stone-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#1B4332]"
+                        style={{ width: `${fillPct}%` }}
+                      />
+                    </div>
+                    <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-3.5 space-y-2 text-xs text-stone-700">
+                      <p className="flex items-center gap-2">
+                        <Calendar className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+                        <span>
+                          <strong>Schedule:</strong> {activeActivity.dayTime}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+                        <span>
+                          <strong>Venue:</strong> {activeActivity.location}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <UserCheck className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+                        <span>
+                          <strong>Coach / Lead:</strong> {activeActivity.coach}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {conflict && (
+                    <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5 text-xs text-amber-900">
+                      <p className="font-semibold flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>Schedule Overlap Detected</span>
+                      </p>
+                      <p className="leading-relaxed">
+                        You are already enrolled in <strong>{conflict.name}</strong> (
+                        {conflict.dayTime}). If registering a sibling or switching clubs, continue
+                        to choose the student below.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-2 text-xs text-stone-600">
+                    <p className="font-semibold text-stone-900">Registration Steps</p>
+                    <p>1. Select student &amp; after-school dismissal gate</p>
+                    <p>2. Add optional medical or coach notes</p>
+                    <p>3. Receive your digital Club Pass &amp; weekly schedule update</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={spotsLeft === 0}
+                    onClick={() => setJoinStep('form')}
+                    className="w-full min-h-[48px] rounded-xl bg-[#1B4332] disabled:bg-stone-300 text-white text-sm font-semibold flex items-center justify-center gap-2"
+                  >
+                    <span>
+                      {spotsLeft === 0 ? 'Activity Currently Full' : 'Continue to Registration'}
+                    </span>
+                    {spotsLeft > 0 && <ChevronRight className="w-4 h-4" />}
+                  </button>
+                </>
+              );
+            })()}
+
+            {/* Step 2: Student, Dismissal & Safety Form */}
+            {joinStep === 'form' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!joinConsent) return;
+                  onToggleEnrollActivity(activeActivity.id, {
+                    childName: joinChildName,
+                    pickupMethod: joinPickupMethod,
+                    medicalNote: joinMedicalNote.trim() || undefined,
+                  });
+                  setJoinStep('confirmed');
+                }}
+                className="space-y-3.5"
+              >
+                <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-3">
+                  <p className="text-xs font-semibold text-stone-900">
+                    1. Student Participant
+                  </p>
+                  {childrenList.length > 1 ? (
+                    <div className="grid grid-cols-1 gap-2">
+                      {childrenList.map((child) => {
+                        const label = `${child.fullName} (${child.yearLabel})`;
+                        const chosen = joinChildName === label;
+                        return (
+                          <button
+                            key={child.id}
+                            type="button"
+                            onClick={() => setJoinChildName(label)}
+                            className={`min-h-[44px] px-3.5 rounded-xl border text-left text-xs font-semibold flex items-center justify-between ${
+                              chosen
+                                ? 'border-[#1B4332] bg-[#1B4332]/8 text-[#1B4332]'
+                                : 'border-stone-200 text-stone-700'
+                            }`}
+                          >
+                            <span>{label}</span>
+                            {chosen && <Check className="w-4 h-4" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 px-3.5 py-3 text-xs font-semibold text-stone-900">
+                      {joinChildName}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-2.5">
+                  <p className="text-xs font-semibold text-stone-900">
+                    2. Dismissal &amp; Collection Plan
+                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {[
+                      'Parent Pickup · Main Gate',
+                      'School Bus Route',
+                      'Older Sibling Pickup',
+                      ...(user.role === 'Student' && (user.yearNumber ?? 0) >= 7
+                        ? ['Independent Dismissal (Year 7+)']
+                        : user.role === 'Parent'
+                        ? ['Independent Dismissal (Year 7+ Only)']
+                        : []),
+                    ].map((plan) => (
+                      <button
+                        key={plan}
+                        type="button"
+                        onClick={() => setJoinPickupMethod(plan)}
+                        className={`min-h-[40px] px-3.5 rounded-xl border text-left text-xs font-medium flex items-center justify-between ${
+                          joinPickupMethod === plan
+                            ? 'border-[#1B4332] bg-[#1B4332]/8 text-[#1B4332] font-semibold'
+                            : 'border-stone-200 text-stone-700'
+                        }`}
+                      >
+                        <span>{plan}</span>
+                        {joinPickupMethod === plan && <Check className="w-3.5 h-3.5" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-2.5">
+                  <p className="text-xs font-semibold text-stone-900">
+                    3. Coach &amp; Medical Note (Optional)
+                  </p>
+                  <input
+                    type="text"
+                    value={joinMedicalNote}
+                    onChange={(e) => setJoinMedicalNote(e.target.value)}
+                    placeholder="Allergies, inhaler note, or skill level..."
+                    className="w-full min-h-[42px] px-3 text-xs border border-stone-200 rounded-xl"
+                  />
+                  <label className="flex items-start gap-2.5 pt-1 text-xs text-stone-700">
+                    <input
+                      type="checkbox"
+                      checked={joinConsent}
+                      onChange={(e) => setJoinConsent(e.target.checked)}
+                      className="mt-0.5 rounded"
+                    />
+                    <span>
+                      I confirm weekly attendance and authorize {activeActivity.coach} supervision
+                      during {activeActivity.dayTime}.
+                    </span>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!joinConsent}
+                  className="w-full min-h-[48px] rounded-xl bg-[#1B4332] disabled:opacity-50 text-white text-sm font-semibold"
+                >
+                  Confirm Club Registration
+                </button>
+              </form>
+            )}
+
+            {/* Step 3: Registration Pass Confirmation */}
+            {joinStep === 'confirmed' && (
+              <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-4 text-center shadow-xs">
+                <div className="w-12 h-12 rounded-full bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-stone-900">Enrollment Confirmed</h4>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Added to weekly after-school schedule
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-4 text-left space-y-1.5 text-xs">
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500">Club Pass</span>
+                    <span className="font-mono font-bold text-[#1B4332]">
+                      {activeActivity.passCode || 'JOIN-2026'}
+                    </span>
+                  </p>
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500">Student</span>
+                    <span className="font-semibold text-right">
+                      {activeActivity.enrolledChildName || joinChildName}
+                    </span>
+                  </p>
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500">Schedule</span>
+                    <span className="font-medium text-right">{activeActivity.dayTime}</span>
+                  </p>
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500">Dismissal</span>
+                    <span className="font-medium text-right">
+                      {activeActivity.pickupMethod || joinPickupMethod}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveActivityId(null)}
+                  className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+
+            {/* Enrolled Management Pass */}
+            {joinStep === 'manage' && (
+              <>
+                <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B4332]">
+                      <ShieldCheck className="w-4 h-4" />
+                      Active Club Pass
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[#1B4332]">
+                      {activeActivity.passCode || 'JOIN-2026-PASS'}
+                    </span>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-4 space-y-2 text-xs text-stone-700">
+                    <p>
+                      <strong>Participant:</strong>{' '}
+                      {activeActivity.enrolledChildName || joinChildName}
+                    </p>
+                    <p>
+                      <strong>Weekly Slot:</strong> {activeActivity.dayTime}
+                    </p>
+                    <p>
+                      <strong>Venue:</strong> {activeActivity.location}
+                    </p>
+                    <p>
+                      <strong>Lead Coach:</strong> {activeActivity.coach}
+                    </p>
+                    <p>
+                      <strong>Dismissal Plan:</strong>{' '}
+                      {activeActivity.pickupMethod || 'Parent Pickup · Main Gate'}
+                    </p>
+                    {activeActivity.medicalNote && (
+                      <p>
+                        <strong>Medical / Note:</strong> {activeActivity.medicalNote}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveActivityId(null)}
+                    className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold"
+                  >
+                    Keep Enrollment
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setJoinStep('withdraw')}
+                    className="w-full min-h-[44px] rounded-xl bg-white border border-red-200 text-red-700 text-xs font-semibold hover:bg-red-50"
+                  >
+                    Withdraw from Activity
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Confirm Withdrawal Step */}
+            {joinStep === 'withdraw' && (
+              <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-4">
+                <div className="space-y-1">
+                  <h4 className="text-base font-bold text-stone-900">
+                    Withdraw from {activeActivity.name}?
+                  </h4>
+                  <p className="text-xs text-stone-600 leading-relaxed">
+                    Removing {activeActivity.enrolledChildName || joinChildName} releases your spot (
+                    {activeActivity.dayTime}) to the next student in {activeActivity.yearRange}.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-stone-800">Reason for withdrawing</p>
+                  {[
+                    'Schedule clash with another activity',
+                    'School bus / pickup timing change',
+                    'Switching to a different club',
+                    'Other',
+                  ].map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => setWithdrawReason(reason)}
+                      className={`w-full min-h-[40px] px-3.5 rounded-xl border text-left text-xs flex items-center justify-between ${
+                        withdrawReason === reason
+                          ? 'border-[#1B4332] bg-[#1B4332]/8 text-[#1B4332] font-semibold'
+                          : 'border-stone-200 text-stone-700'
+                      }`}
+                    >
+                      <span>{reason}</span>
+                      {withdrawReason === reason && <Check className="w-3.5 h-3.5" />}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setJoinStep('manage')}
+                    className="min-h-[44px] rounded-xl bg-[#EFECE5] text-stone-800 text-xs font-semibold"
+                  >
+                    Keep Spot
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleEnrollActivity(activeActivity.id);
+                      setActiveActivityId(null);
+                      showActionFeedback(`Withdrawn from ${activeActivity.name}.`);
+                    }}
+                    className="min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+                  >
+                    Confirm Withdrawal
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Teacher Roster View */}
+            {joinStep === 'roster' && isTeacher && (
+              <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-semibold text-stone-900">Enrolled Student Roster</h4>
+                  <span className="text-xs font-mono font-semibold text-[#1B4332]">
+                    {activeActivity.enrolledCount}/{activeActivity.capacity}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-500">
+                  {activeActivity.dayTime} · {activeActivity.location}
+                </p>
+                <div className="divide-y divide-stone-100">
+                  {(activeActivity.enrolledRoster || []).length === 0 ? (
+                    <p className="py-3 text-xs text-stone-500">No students enrolled yet.</p>
+                  ) : (
+                    (activeActivity.enrolledRoster || []).map((studentName) => (
+                      <div key={studentName} className="py-2.5 flex items-center justify-between text-xs">
+                        <span className="font-medium text-stone-900">{studentName}</span>
+                        <span className="text-[#1B4332] font-semibold">Confirmed ✓</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Admin Global Search Modal (Staff / App Administrators) */}
+      {adminSearchOpen && isTeacher && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin Platform Search"
+          className="absolute inset-0 z-50 bg-[#F5F4F0] flex flex-col overflow-hidden"
+        >
+          <header className="bg-white border-b border-stone-200 px-3.5 h-14 flex items-center gap-2 shrink-0">
+            <Search className="w-4 h-4 text-[#1B4332] shrink-0" />
+            <input
+              type="text"
+              autoFocus
+              value={adminSearchQuery}
+              onChange={(e) => setAdminSearchQuery(e.target.value)}
+              placeholder="Search all posts, comments, Circle, Bear & chats..."
+              className="flex-1 text-sm bg-transparent focus:outline-none text-stone-900"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setAdminSearchOpen(false);
+                setAdminSearchQuery('');
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#EFECE5] text-xs font-semibold text-stone-800"
+            >
+              Close
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+            {(() => {
+              const q = adminSearchQuery.trim().toLowerCase();
+              const matchedPosts = posts.filter(
+                (p) =>
+                  !q ||
+                  p.content.toLowerCase().includes(q) ||
+                  p.authorName.toLowerCase().includes(q) ||
+                  p.comments.some(
+                    (c) =>
+                      c.text.toLowerCase().includes(q) || c.author.toLowerCase().includes(q)
+                  )
+              );
+              const matchedCircles = circles.filter(
+                (c) =>
+                  !q ||
+                  c.title.toLowerCase().includes(q) ||
+                  c.body.toLowerCase().includes(q)
+              );
+              const matchedBears = bears.filter(
+                (b) =>
+                  !q ||
+                  b.caption.toLowerCase().includes(q) ||
+                  b.location.toLowerCase().includes(q) ||
+                  b.country.toLowerCase().includes(q)
+              );
+              const matchedMessages = chats.flatMap((t) =>
+                t.messages
+                  .filter((m) => !q || m.text.toLowerCase().includes(q) || m.sender.toLowerCase().includes(q))
+                  .map((m) => ({ threadTitle: t.title, msg: m }))
+              );
+
+              return (
+                <>
+                  <p className="text-[11px] font-semibold text-stone-500 px-1">
+                    {matchedPosts.length} Pack posts · {matchedCircles.length} Circle notices ·{' '}
+                    {matchedBears.length} Bear posts · {matchedMessages.length} chat messages
+                  </p>
+
+                  {matchedPosts.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setAdminSearchOpen(false);
+                        onSubSectionChange(
+                          p.moderationStatus === 'published' ? 'Pack' : 'Moderation'
+                        );
+                      }}
+                      className="w-full text-left bg-white rounded-2xl border border-stone-200/80 p-3.5 space-y-1 hover:border-[#1B4332]"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-stone-500">
+                        <span className="font-semibold text-[#1B4332]">
+                          The Pack · {p.authorName}
+                        </span>
+                        <span>{p.moderationStatus}</span>
+                      </div>
+                      <p className="text-xs text-stone-800 line-clamp-2">{p.content}</p>
+                      {p.comments
+                        .filter(
+                          (c) =>
+                            !q ||
+                            c.text.toLowerCase().includes(q) ||
+                            c.author.toLowerCase().includes(q)
+                        )
+                        .slice(0, 2)
+                        .map((c) => (
+                          <p
+                            key={c.id}
+                            className="text-[11px] text-stone-600 bg-[#FAF9F6] px-2.5 py-1 rounded-lg"
+                          >
+                            💬 <strong>{c.author}:</strong> {c.text}
+                          </p>
+                        ))}
+                    </button>
+                  ))}
+
+                  {matchedCircles.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setAdminSearchOpen(false);
+                        onSubSectionChange('Circle');
+                      }}
+                      className="w-full text-left bg-white rounded-2xl border border-stone-200/80 p-3.5 space-y-1 hover:border-[#1B4332]"
+                    >
+                      <p className="text-[11px] font-semibold text-[#1B4332]">
+                        Nadeen Circle · {c.targetGroup}
+                      </p>
+                      <p className="text-xs font-semibold text-stone-900">{c.title}</p>
+                      <p className="text-xs text-stone-700 line-clamp-2">{c.body}</p>
+                    </button>
+                  ))}
+
+                  {matchedBears.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setAdminSearchOpen(false);
+                        onSubSectionChange('Bear');
+                      }}
+                      className="w-full text-left bg-white rounded-2xl border border-stone-200/80 p-3.5 space-y-1 hover:border-[#1B4332]"
+                    >
+                      <p className="text-[11px] font-semibold text-[#1B4332]">
+                        Nadeen Bear · {b.location}, {b.country}
+                      </p>
+                      <p className="text-xs text-stone-800 line-clamp-2">{b.caption}</p>
+                    </button>
+                  ))}
+
+                  {matchedMessages.map(({ threadTitle, msg }) => (
+                    <div
+                      key={msg.id}
+                      className="bg-white rounded-2xl border border-stone-200/80 p-3.5 space-y-1"
+                    >
+                      <p className="text-[11px] font-semibold text-[#1B4332]">
+                        Chat · {threadTitle}
+                      </p>
+                      <p className="text-xs text-stone-800">
+                        <strong>{msg.sender}:</strong> {msg.text}
+                      </p>
+                    </div>
+                  ))}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

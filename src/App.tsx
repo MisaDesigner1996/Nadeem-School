@@ -27,6 +27,7 @@ import {
   INITIAL_PUP_STUDENTS,
   INITIAL_SIGN_FORMS,
   INITIAL_STORIES,
+  INITIAL_STREAMS,
   NADEEN_ASSETS,
 } from './data/mockData';
 import type {
@@ -40,6 +41,7 @@ import type {
   FeeInvoice,
   FeedSubSection,
   LabTab,
+  LiveEventStream,
   LunchTransaction,
   NadinarItem,
   PackPost,
@@ -55,9 +57,10 @@ import { FeedTab } from './components/FeedTab';
 import { ChatTab, type ChatFilterId } from './components/ChatTab';
 import { VoiceTab } from './components/VoiceTab';
 import { VaultTab, type VaultSectionId } from './components/VaultTab';
-import { NadeenLabView } from './components/NadeenLabView';
+import { NadeenLabView, type ExtraLabModule } from './components/NadeenLabView';
 import { LockScreenModal } from './components/LockScreenModal';
 import {
+  AdminReportsScreen,
   AllAppsScreen,
   ProfileSettingsScreen,
   type MobileScreenId,
@@ -70,10 +73,13 @@ export default function App() {
   const [inLabMode, setInLabMode] = useState(false);
   const [standardTab, setStandardTab] = useState<StandardTab>('Feed');
   const [labTab, setLabTab] = useState<LabTab>('AlgLab');
+  const [labAlgModule, setLabAlgModule] = useState<ExtraLabModule>('AlgFeed');
   const [feedSubSection, setFeedSubSection] = useState<FeedSubSection>('Pack');
   const [chatFilter, setChatFilter] = useState<ChatFilterId>('All');
   const [vaultSection, setVaultSection] = useState<VaultSectionId>('Den');
-  const [overlayScreen, setOverlayScreen] = useState<'none' | 'AllApps' | 'Profile'>('none');
+  const [overlayScreen, setOverlayScreen] = useState<
+    'none' | 'AllApps' | 'Profile' | 'AdminReports'
+  >('none');
 
   // Domain state
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(INITIAL_CHILDREN);
@@ -82,6 +88,7 @@ export default function App() {
   const [polls, setPolls] = useState<PulsePoll[]>(INITIAL_POLLS);
   const [circles, setCircles] = useState<CircleAnnouncement[]>(INITIAL_CIRCLES);
   const [bears, setBears] = useState<BearSighting[]>(INITIAL_BEARS);
+  const [streams, setStreams] = useState<LiveEventStream[]>(INITIAL_STREAMS);
   const [activities, setActivities] = useState<AfterSchoolActivity[]>(INITIAL_ACTIVITIES);
   const [chats, setChats] = useState<ChatThread[]>(INITIAL_CHATS);
   const [documents, setDocuments] = useState<DenDocument[]>(INITIAL_DOCUMENTS);
@@ -104,8 +111,10 @@ export default function App() {
       if (saved.polls) setPolls(saved.polls);
       if (saved.circles) setCircles(saved.circles);
       if (saved.bears) setBears(saved.bears);
+      if (saved.streams) setStreams(saved.streams);
       if (saved.activities) setActivities(saved.activities);
       if (saved.chats) setChats(saved.chats);
+      if (saved.documents) setDocuments(saved.documents);
       if (saved.signForms) setSignForms(saved.signForms);
       if (saved.lunchTxs) setLunchTxs(saved.lunchTxs);
       if (saved.nadinarItems) setNadinarItems(saved.nadinarItems);
@@ -126,8 +135,10 @@ export default function App() {
           polls,
           circles,
           bears,
+          streams,
           activities,
           chats,
+          documents,
           signForms,
           lunchTxs,
           nadinarItems,
@@ -144,32 +155,16 @@ export default function App() {
     polls,
     circles,
     bears,
+    streams,
     activities,
     chats,
+    documents,
     signForms,
     lunchTxs,
     nadinarItems,
     invoices,
     bugBounties,
   ]);
-
-  const handleResetDemo = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setChildrenList(INITIAL_CHILDREN);
-    setPosts(INITIAL_POSTS);
-    setPolls(INITIAL_POLLS);
-    setCircles(INITIAL_CIRCLES);
-    setBears(INITIAL_BEARS);
-    setActivities(INITIAL_ACTIVITIES);
-    setChats(INITIAL_CHATS);
-    setDocuments(INITIAL_DOCUMENTS);
-    setSignForms(INITIAL_SIGN_FORMS);
-    setLunchTxs(INITIAL_LUNCH_TXS);
-    setNadinarItems(INITIAL_NADINARS_ITEMS);
-    setInvoices(INITIAL_INVOICES);
-    setPupStudents(INITIAL_PUP_STUDENTS);
-    setBugBounties(INITIAL_BUG_BOUNTIES);
-  };
 
   const switchSessionUser = (nextUser: SessionUser, startInLab = false) => {
     setUser(nextUser);
@@ -248,6 +243,9 @@ export default function App() {
       case 'NadeenFees':
         setStandardTab('Vault');
         setVaultSection('Fees');
+        break;
+      case 'AdminReports':
+        setOverlayScreen('AdminReports');
         break;
       case 'AllApps':
         setOverlayScreen('AllApps');
@@ -433,7 +431,12 @@ export default function App() {
     setCircles((prev) => [item, ...prev]);
   };
 
-  const handleAddBearSighting = (location: string, country: string, caption: string) => {
+  const handleAddBearSighting = (
+    location: string,
+    country: string,
+    caption: string,
+    image?: string
+  ) => {
     const item: BearSighting = {
       id: `bear-${Date.now()}`,
       bearName: 'Barnaby Bear',
@@ -441,7 +444,7 @@ export default function App() {
       country,
       submittedBy: user?.name || 'Nadeen Community',
       caption,
-      image: NADEEN_ASSETS.nadeenBear,
+      image: image || NADEEN_ASSETS.nadeenBear,
       dateLabel: 'Just now',
       likes: 1,
       likedByMe: true,
@@ -459,18 +462,96 @@ export default function App() {
     );
   };
 
-  const handleToggleEnrollActivity = (activityId: string) => {
-    setActivities((prev) =>
-      prev.map((act) =>
-        act.id === activityId
-          ? {
-              ...act,
-              enrolled: !act.enrolled,
-              enrolledCount: act.enrolled ? act.enrolledCount - 1 : act.enrolledCount + 1,
-            }
-          : act
-      )
+  const handleToggleMetaCircle = (circleId: string) => {
+    setCircles((prev) =>
+      prev.map((c) => (c.id === circleId ? { ...c, replicatedToMeta: !c.replicatedToMeta } : c))
     );
+  };
+
+  const handleToggleMetaBear = (bearId: string) => {
+    setBears((prev) =>
+      prev.map((b) => (b.id === bearId ? { ...b, replicatedToMeta: !b.replicatedToMeta } : b))
+    );
+  };
+
+  const handleToggleMetaStream = (streamId: string) => {
+    setStreams((prev) =>
+      prev.map((s) => (s.id === streamId ? { ...s, replicatedToMeta: !s.replicatedToMeta } : s))
+    );
+  };
+
+  const handleAcknowledgeCircle = (circleId: string) => {
+    setCircles((prev) =>
+      prev.map((c) => (c.id === circleId ? { ...c, acknowledged: true } : c))
+    );
+  };
+
+  const handleToggleEnrollActivity = (
+    activityId: string,
+    details?: { childName: string; pickupMethod: string; medicalNote?: string }
+  ) => {
+    setActivities((prev) =>
+      prev.map((act) => {
+        if (act.id !== activityId) return act;
+        if (act.enrolled) {
+          const nextRoster = (act.enrolledRoster || []).filter(
+            (name) => name !== act.enrolledChildName
+          );
+          return {
+            ...act,
+            enrolled: false,
+            enrolledCount: Math.max(0, act.enrolledCount - 1),
+            enrolledChildName: undefined,
+            pickupMethod: undefined,
+            medicalNote: undefined,
+            passCode: undefined,
+            enrolledRoster: nextRoster,
+          };
+        }
+        const registrant =
+          details?.childName ||
+          (user?.role === 'Student' || user?.role === 'StudentAdmin'
+            ? `${user.name} (Year ${user.yearNumber})`
+            : 'Layla Al-Khalifa (Year 5)');
+        const passCode = `JOIN-2026-${Math.floor(1000 + Math.random() * 8999)}`;
+        const currentRoster = act.enrolledRoster || [];
+        return {
+          ...act,
+          enrolled: true,
+          enrolledCount: Math.min(act.capacity, act.enrolledCount + 1),
+          enrolledChildName: registrant,
+          pickupMethod: details?.pickupMethod || 'Parent Pickup · Main Gate',
+          medicalNote: details?.medicalNote,
+          passCode,
+          enrolledRoster: currentRoster.includes(registrant)
+            ? currentRoster
+            : [registrant, ...currentRoster],
+        };
+      })
+    );
+  };
+
+  const handleCreateActivity = (draft: {
+    name: string;
+    dayTime: string;
+    coach: string;
+    location: string;
+    yearRange: string;
+    capacity: number;
+  }) => {
+    const newAct: AfterSchoolActivity = {
+      id: `act-${Date.now()}`,
+      name: draft.name,
+      dayTime: draft.dayTime,
+      coach: draft.coach,
+      location: draft.location,
+      yearRange: draft.yearRange,
+      capacity: draft.capacity,
+      enrolledCount: 0,
+      enrolled: false,
+      enrolledRoster: [],
+    };
+    setActivities((prev) => [newAct, ...prev]);
   };
 
   const handleSendChatMessage = (threadId: string, text: string) => {
@@ -764,6 +845,8 @@ export default function App() {
       <PublicLifeView
         posts={posts}
         announcements={circles}
+        bears={bears}
+        streams={streams}
         enrollmentMessages={enrollmentThread.messages}
         onSendEnrollmentMessage={(text) => handleSendChatMessage(enrollmentThread.id, text)}
         onExitToLogin={() => setUser(null)}
@@ -815,9 +898,11 @@ export default function App() {
 
   const headerTitle =
     overlayScreen === 'AllApps'
-      ? 'Nadeen Features'
+      ? 'Services'
       : overlayScreen === 'Profile'
       ? 'My Profile'
+      : overlayScreen === 'AdminReports'
+      ? 'Admin Reports'
       : inLabMode
       ? labTab === 'AlgLab'
         ? 'Nadeen Lab'
@@ -955,12 +1040,13 @@ export default function App() {
             activeChildId={activeChildId}
             onSelectChild={setActiveChildId}
             onNavigate={navigateToMobileScreen}
-            onEnterLab={() => {
+            onEnterLab={(tab, mod) => {
               setOverlayScreen('none');
+              if (tab) setLabTab(tab);
+              if (mod) setLabAlgModule(mod);
               setInLabMode(true);
             }}
             onOpenLockAlert={() => setLockPreviewCircle(circles[0])}
-            onResetDemo={handleResetDemo}
             onSignOut={() => setUser(null)}
           />
         ) : overlayScreen === 'Profile' ? (
@@ -970,18 +1056,33 @@ export default function App() {
             activeChildId={activeChildId}
             onSelectChild={setActiveChildId}
             onNavigate={navigateToMobileScreen}
-            onEnterLab={() => {
+            onEnterLab={(tab, mod) => {
               setOverlayScreen('none');
+              if (tab) setLabTab(tab);
+              if (mod) setLabAlgModule(mod);
               setInLabMode(true);
             }}
             onOpenLockAlert={() => setLockPreviewCircle(circles[0])}
-            onResetDemo={handleResetDemo}
             onSignOut={() => setUser(null)}
+          />
+        ) : overlayScreen === 'AdminReports' && isTeacher ? (
+          <AdminReportsScreen
+            posts={posts}
+            circles={circles}
+            bears={bears}
+            activities={activities}
+            lunchTxs={lunchTxs}
+            invoices={invoices}
+            childrenList={childrenList}
+            onBack={() => setOverlayScreen('none')}
           />
         ) : inLabMode && user.canUseLab ? (
           <NadeenLabView
             user={user}
             activeLabTab={labTab}
+            onSwitchLabTab={setLabTab}
+            activeAlgModule={labAlgModule}
+            onAlgModuleChange={setLabAlgModule}
             polls={polls}
             bugBounties={bugBounties}
             onSubmitBug={handleSubmitBug}
@@ -993,6 +1094,11 @@ export default function App() {
             {standardTab === 'Feed' && (
               <FeedTab
                 user={user}
+                childrenList={
+                  user.role === 'Parent' || user.role === 'Student' || user.role === 'StudentAdmin'
+                    ? childrenList.filter((c) => user.childrenIds.includes(c.id))
+                    : childrenList
+                }
                 subSection={feedSubSection}
                 onSubSectionChange={setFeedSubSection}
                 stories={INITIAL_STORIES}
@@ -1000,34 +1106,10 @@ export default function App() {
                 polls={polls}
                 circles={circles}
                 bears={bears}
-                streams={[
-                  {
-                    id: 'stream-1',
-                    title: 'Inter-House Sports Day Finals',
-                    category: 'Campus Athletics',
-                    status: 'Live',
-                    viewerCount: 214,
-                    scheduledTime: 'Streaming Now',
-                    vimeoPrivateId: 'vimeo-private-894120',
-                    thumbnail: NADEEN_ASSETS.sportsDay,
-                    description:
-                      'Private community-only Vimeo stream. Protected from external public indexing.',
-                  },
-                  {
-                    id: 'stream-2',
-                    title: 'Secondary STEM & Robotics Showcase',
-                    category: 'Academic Spotlight',
-                    status: 'Upcoming',
-                    viewerCount: 0,
-                    scheduledTime: 'Thursday · 1:15 PM',
-                    vimeoPrivateId: 'vimeo-private-894305',
-                    thumbnail: NADEEN_ASSETS.codingClub,
-                    description:
-                      'Live student demonstrations from the Nadeen Lab coding and robotics groups.',
-                  },
-                ]}
+                streams={streams}
                 activities={activities}
                 pupStudents={pupStudents}
+                chats={chats}
                 onToggleLikePost={handleToggleLikePost}
                 onAddComment={handleAddComment}
                 onVotePoll={handleVotePoll}
@@ -1037,12 +1119,17 @@ export default function App() {
                 onStudentAdminDecision={handleStudentAdminDecision}
                 onTeacherValidateModeration={handleTeacherValidateModeration}
                 onCreateCircle={handleCreateCircle}
+                onAcknowledgeCircle={handleAcknowledgeCircle}
                 onAddBearSighting={handleAddBearSighting}
                 onToggleLikeBear={handleToggleLikeBear}
                 onToggleEnrollActivity={handleToggleEnrollActivity}
+                onCreateActivity={handleCreateActivity}
                 onOpenLockScreenPreview={(circle) => setLockPreviewCircle(circle)}
                 onUpdatePupStudentStatus={handleUpdatePupStudentStatus}
                 onSimulatePupMovement={handleSimulatePupMovement}
+                onToggleMetaCircle={handleToggleMetaCircle}
+                onToggleMetaBear={handleToggleMetaBear}
+                onToggleMetaStream={handleToggleMetaStream}
               />
             )}
 

@@ -24,7 +24,7 @@ export const LockScreenModal: React.FC<LockScreenModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Home-Screen Tier-1 Alert Preview"
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="absolute inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div className="relative w-full max-w-[330px] rounded-[42px] bg-[#0B1E16] border-[6px] border-stone-800 shadow-2xl overflow-hidden text-white">
         {/* Status bar */}

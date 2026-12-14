@@ -12,7 +12,6 @@ import {
   Heart,
   MessageSquare,
   Share2,
-  Lock,
   BarChart2,
   GraduationCap,
   ThumbsUp,
@@ -28,6 +27,9 @@ import type {
 interface NadeenLabViewProps {
   user: SessionUser;
   activeLabTab: LabTab;
+  onSwitchLabTab?: (tab: LabTab) => void;
+  activeAlgModule?: ExtraLabModule;
+  onAlgModuleChange?: (mod: ExtraLabModule) => void;
   polls?: PulsePoll[];
   bugBounties: BugBountyEntry[];
   onSubmitBug: (title: string, area: string, severity: BugBountyEntry['severity']) => void;
@@ -36,7 +38,7 @@ interface NadeenLabViewProps {
 }
 
 type AlgMode = 'Chronological' | 'Engagement-Ranked' | 'AI-Personalized';
-type ExtraLabModule =
+export type ExtraLabModule =
   | 'AlgFeed'
   | 'ModerationSandbox'
   | 'KnowledgeBot'
@@ -74,6 +76,9 @@ interface KnowledgeResult {
 export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
   user,
   activeLabTab,
+  onSwitchLabTab,
+  activeAlgModule,
+  onAlgModuleChange,
   polls = [],
   bugBounties,
   onSubmitBug,
@@ -81,8 +86,16 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
   vaultElement,
 }) => {
   // Alg Lab state
-  const [algModule, setAlgModule] = useState<ExtraLabModule>('AlgFeed');
+  const [internalAlgModule, setInternalAlgModule] = useState<ExtraLabModule>('AlgFeed');
+  const algModule = activeAlgModule ?? internalAlgModule;
+  const setAlgModule = (mod: ExtraLabModule) => {
+    setInternalAlgModule(mod);
+    onAlgModuleChange?.(mod);
+  };
   const [algMode, setAlgMode] = useState<AlgMode>('Engagement-Ranked');
+  const [activeSocialIdx, setActiveSocialIdx] = useState<number | null>(0);
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [avPreviewIdx, setAvPreviewIdx] = useState<number | null>(null);
 
   // AI Coach state (matching Page 6 sample)
   const [coachDraft, setCoachDraft] = useState(
@@ -273,15 +286,7 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
   }, [sandboxOptions, totalSandboxVotes]);
 
   if (activeLabTab === 'Vault') {
-    return (
-      <div className="space-y-3">
-        <div className="rounded-xl bg-[#1B4332] text-white px-4 py-2.5 text-xs flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#D4B77E] shrink-0" />
-          <span>Nadeen Lab Isolation: Financial Portal remains completely walled off here.</span>
-        </div>
-        {vaultElement}
-      </div>
-    );
+    return <>{vaultElement}</>;
   }
 
   return (
@@ -631,6 +636,24 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
                     className="w-full min-h-[40px] px-3 font-mono border border-stone-200 rounded-xl"
                   />
                 </label>
+                <label className="space-y-1">
+                  <span className="text-stone-600">Saar Crimson pts</span>
+                  <input
+                    type="number"
+                    value={saarPts}
+                    onChange={(e) => setSaarPts(Number(e.target.value) || 0)}
+                    className="w-full min-h-[40px] px-3 font-mono border border-stone-200 rounded-xl"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-stone-600">Awal Cobalt pts</span>
+                  <input
+                    type="number"
+                    value={awalPts}
+                    onChange={(e) => setAwalPts(Number(e.target.value) || 0)}
+                    className="w-full min-h-[40px] px-3 font-mono border border-stone-200 rounded-xl"
+                  />
+                </label>
               </div>
 
               {/* Live Staged Widget Preview */}
@@ -752,27 +775,213 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
                 <GraduationCap className="w-5 h-5 text-[#1B4332] shrink-0" />
               </div>
 
+              {user.role === 'Student' && (user.yearNumber ?? 10) <= 5 && (
+                <div className="rounded-xl bg-[#F6F0E3] border border-[#C6A464]/40 p-3 text-xs text-stone-800">
+                  <strong className="text-[#1B4332]">Primary Safety Track:</strong> Dedicated Year{' '}
+                  {user.yearNumber} sessions focus on kindness online, protecting personal photos,
+                  and recognizing safe digital citizenship.
+                </div>
+              )}
+
               <div className="divide-y divide-stone-100">
                 {[
-                  { t: '1. How does Social Media Work?', sub: 'You are the product!' },
-                  { t: '2. How does AI Work?', sub: 'How to get someone else to do your work for you.' },
-                  { t: '3. Using Social Media Responsibly', sub: 'Where is the line and how not to cross it' },
-                  { t: '4. Project Management', sub: 'Leading teams and shipping features on time' },
-                  { t: '5. Change Management', sub: 'Guiding adoption across a school community' },
-                  { t: '6. The World of IT as a Career', sub: 'Building real software value in the AI era' },
-                  { t: '7. Software Engineering Habits', sub: 'Inside developer workflows & debugging' },
-                  { t: '8. Project Progress & Delivery', sub: 'Demos, sprints, and stakeholder reviews' },
-                ].map((mod) => (
-                  <div key={mod.t} className="py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-stone-900">{mod.t}</p>
-                      <p className="text-[11px] text-stone-500">{mod.sub}</p>
+                  {
+                    t: '1. How does Social Media Work?',
+                    sub: 'You are the product!',
+                    lecture:
+                      'Social feeds rank posts using velocity, shares, and interest tags to maximize attention.',
+                    prompt:
+                      'Compare Chronological vs Engagement-Ranked feeds in Algorithm Lab and observe which posts rise to the top.',
+                    targetMod: 'AlgFeed' as ExtraLabModule,
+                    actionLabel: 'Launch Algorithm Workshop',
+                    quizQ: 'What primarily drives Engagement-Ranked sorting?',
+                    quizOpts: ['10-min like velocity & shares', 'Alphabetical order'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '2. How does AI Work?',
+                    sub: 'How to get someone else to do your work for you.',
+                    lecture:
+                      'Retrieval-augmented AI answers strictly from verified documents and can refuse missing data instead of guessing.',
+                    prompt:
+                      'Test the School Knowledge Assistant with a real handbook question and a missing-data query to see grounded AI vs hallucinations.',
+                    targetMod: 'KnowledgeBot' as ExtraLabModule,
+                    actionLabel: 'Launch School Bot Workshop',
+                    quizQ: 'What prevents hallucinations in School Knowledge Bot?',
+                    quizOpts: ['Grounding answers in verified handbooks', 'Inventing missing bus prices'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '3. Using Social Media Responsibly',
+                    sub: 'Where is the line and how not to cross it',
+                    lecture:
+                      'Respectful tone, excluding phone numbers, and checking audience impact keep community spaces safe.',
+                    prompt:
+                      'Run your draft through AI Coach to evaluate tone, privacy details, and respectful community communication.',
+                    targetTab: 'AICoach' as LabTab,
+                    actionLabel: 'Launch AI Coach Workshop',
+                    quizQ: 'Which detail should be removed before posting publicly?',
+                    quizOpts: ['Personal mobile phone numbers', 'House relay team results'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '4. Project Management',
+                    sub: 'How to organize teams and ship features',
+                    lecture:
+                      'Student stakeholders prioritize bugs, review release notes, and vote on clear scope milestones.',
+                    prompt:
+                      'Review live feature requests and upvote priority school improvements on the Stakeholder Board.',
+                    targetMod: 'BugBounty' as ExtraLabModule,
+                    actionLabel: 'Launch Stakeholder Workshop',
+                    quizQ: 'Why do engineering teams keep a public changelog?',
+                    quizOpts: ['Track shipped fixes & gather user feedback', 'Hide known bugs from users'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '5. Change Management',
+                    sub: 'Guiding community adoption smoothly',
+                    lecture:
+                      'Fair, unbiased wording and transparent community polling help schools adopt new policies with trust.',
+                    prompt:
+                      'Design a fair, unbiased school poll in Poll Sandbox and inspect Year 7–11 voter turnout.',
+                    targetTab: 'PollSandbox' as LabTab,
+                    actionLabel: 'Launch Poll Sandbox Workshop',
+                    quizQ: 'Why avoid words like "best" or "obviously" in polls?',
+                    quizOpts: ['They bias voter responses', 'They make charts load slower'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '6. The World of IT as a Career',
+                    sub: 'Real-world engineering & safety systems',
+                    lecture:
+                      'Product engineers balance automated AI classifiers with human moderation teams to catch false positives.',
+                    prompt:
+                      'Explore how moderation classifiers weigh confidence and context signals inside AI Filter Lab.',
+                    targetMod: 'ModerationSandbox' as ExtraLabModule,
+                    actionLabel: 'Launch AI Filter Workshop',
+                    quizQ: 'Why keep human Student & Staff moderators alongside AI?',
+                    quizOpts: ['Review context & sarcasm false positives', 'Replace school teachers'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '7. Software Engineering Habits',
+                    sub: 'Inside developer workflows & data queries',
+                    lecture:
+                      'Developers query anonymized aggregates rather than personal rows when building school dashboards.',
+                    prompt:
+                      'Query anonymized Pulse polling datasets to build assembly charts in the API & Data Lab.',
+                    targetMod: 'DataAPI' as ExtraLabModule,
+                    actionLabel: 'Launch API & Data Workshop',
+                    quizQ: 'Why anonymize Pulse query data before class analysis?',
+                    quizOpts: ['Protect individual voter privacy', 'Increase database size'],
+                    correctIdx: 0,
+                  },
+                  {
+                    t: '8. Project Progress & Delivery',
+                    sub: 'Live staging demos & sprint reviews',
+                    lecture:
+                      'Teams test changes in isolated staging sandboxes before releasing features to the whole school.',
+                    prompt:
+                      'Update the staged House Points widget in Beta Coding and demo your live build.',
+                    targetMod: 'BetaCoding' as ExtraLabModule,
+                    actionLabel: 'Launch Beta Coding Workshop',
+                    quizQ: 'What is a staging sandbox used for?',
+                    quizOpts: ['Safely testing new widgets before release', 'Deleting production records'],
+                    correctIdx: 0,
+                  },
+                ].map((mod, idx) => {
+                  const expanded = activeSocialIdx === idx;
+                  const chosenAns = quizAnswers[idx];
+                  const showingAv = avPreviewIdx === idx;
+                  return (
+                    <div key={mod.t} className="py-2.5 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSocialIdx(expanded ? null : idx)}
+                        className="w-full flex items-center justify-between gap-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-stone-900">{mod.t}</p>
+                          <p className="text-[11px] text-stone-500">{mod.sub}</p>
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#1B4332] shrink-0">
+                          {expanded ? 'Hide' : 'Open Lesson'}
+                        </span>
+                      </button>
+                      {expanded && (
+                        <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-3 space-y-2.5 text-xs">
+                          <div className="space-y-1">
+                            <p className="font-semibold text-[#1B4332]">Lecture &amp; AV Lesson</p>
+                            <p className="text-stone-700 leading-relaxed">{mod.lecture}</p>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setAvPreviewIdx(showingAv ? null : idx)}
+                              className="min-h-[34px] px-3 rounded-lg bg-[#EFECE5] text-[#1B4332] text-[11px] font-semibold"
+                            >
+                              {showingAv ? 'Hide AV Deck' : 'AV Animated Slides'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (mod.targetTab && onSwitchLabTab) {
+                                  onSwitchLabTab(mod.targetTab);
+                                } else if (mod.targetMod) {
+                                  setAlgModule(mod.targetMod);
+                                }
+                              }}
+                              className="min-h-[34px] px-3 rounded-lg bg-[#1B4332] text-white text-[11px] font-semibold"
+                            >
+                              {mod.actionLabel} →
+                            </button>
+                          </div>
+
+                          {showingAv && (
+                            <div className="rounded-xl bg-[#1B4332] text-white p-3 space-y-1 text-[11px]">
+                              <p className="font-semibold text-[#D4B77E]">
+                                AV Animated Presentation · Slide 1 of 4
+                              </p>
+                              <p>{mod.prompt}</p>
+                            </div>
+                          )}
+
+                          <div className="pt-2 border-t border-stone-200 space-y-1.5">
+                            <p className="font-semibold text-stone-900">Topic Test: {mod.quizQ}</p>
+                            <div className="grid grid-cols-1 gap-1.5">
+                              {mod.quizOpts.map((opt, optIdx) => {
+                                const picked = chosenAns === optIdx;
+                                const isCorrect = optIdx === mod.correctIdx;
+                                return (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    onClick={() =>
+                                      setQuizAnswers((prev) => ({ ...prev, [idx]: optIdx }))
+                                    }
+                                    className={`min-h-[34px] px-3 rounded-lg border text-left text-[11px] font-medium flex items-center justify-between ${
+                                      picked
+                                        ? isCorrect
+                                          ? 'border-[#1B4332] bg-[#1B4332]/10 text-[#1B4332] font-semibold'
+                                          : 'border-red-300 bg-red-50 text-red-700'
+                                        : 'border-stone-200 bg-white text-stone-700'
+                                    }`}
+                                  >
+                                    <span>{opt}</span>
+                                    {picked && (
+                                      <span>{isCorrect ? 'Correct ✓' : 'Try again'}</span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <span className="text-[11px] font-semibold text-[#1B4332] shrink-0">
-                      Workshop Ready
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           )}

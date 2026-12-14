@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarChart3, Plus, Radio, Calendar, ArrowRight } from 'lucide-react';
+import { BarChart3, Plus, Radio, Calendar, ArrowRight, CheckCircle2, X } from 'lucide-react';
 import type { FeedSubSection, PulsePoll, SessionUser } from '../types/nadeen';
 
 interface VoiceTabProps {
@@ -24,8 +24,16 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
   const [audience, setAudience] = useState('Year 5 · Class 5B');
   const [opt1, setOpt1] = useState('');
   const [opt2, setOpt2] = useState('');
+  const [pulseToast, setPulseToast] = useState('');
 
   const isTeacher = user.role === 'Teacher';
+
+  const showPulseToast = (msg: string) => {
+    setPulseToast(msg);
+    window.setTimeout(() => {
+      setPulseToast((curr) => (curr === msg ? '' : curr));
+    }, 3400);
+  };
 
   const filteredPolls = polls.filter((p) => {
     if (audienceFilter === 'All') return true;
@@ -42,6 +50,7 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
     setOpt1('');
     setOpt2('');
     setCreateOpen(false);
+    showPulseToast(`Published poll "${title.trim()}" to ${audience}.`);
   };
 
   return (
@@ -64,6 +73,18 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
           </button>
         )}
       </div>
+
+      {pulseToast && (
+        <div className="rounded-xl bg-[#1B4332] text-white px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[#D4B77E] shrink-0" />
+            <span>{pulseToast}</span>
+          </span>
+          <button type="button" onClick={() => setPulseToast('')}>
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Audience Filter */}
       <div className="grid grid-cols-3 p-1 bg-[#EFECE5] rounded-xl">
@@ -165,7 +186,10 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => onVotePoll(poll.id, opt.id)}
+                      onClick={() => {
+                        onVotePoll(poll.id, opt.id);
+                        showPulseToast(`Vote recorded for "${opt.label}".`);
+                      }}
                       className={`w-full text-left rounded-xl p-3 border transition-colors ${
                         selected
                           ? 'border-[#1B4332] bg-[#1B4332]/5'

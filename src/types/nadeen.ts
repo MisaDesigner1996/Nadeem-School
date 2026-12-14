@@ -111,6 +111,7 @@ export interface CircleAnnouncement {
   timestamp: string;
   tierOneAlert: boolean;
   replicatedToMeta?: boolean;
+  acknowledged?: boolean;
 }
 
 export interface BearSighting {
@@ -124,6 +125,7 @@ export interface BearSighting {
   dateLabel: string;
   likes: number;
   likedByMe?: boolean;
+  replicatedToMeta?: boolean;
 }
 
 export interface LiveEventStream {
@@ -136,6 +138,7 @@ export interface LiveEventStream {
   vimeoPrivateId: string;
   thumbnail: string;
   description: string;
+  replicatedToMeta?: boolean;
 }
 
 export interface AfterSchoolActivity {
@@ -148,6 +151,11 @@ export interface AfterSchoolActivity {
   enrolledCount: number;
   capacity: number;
   enrolled: boolean;
+  enrolledChildName?: string;
+  pickupMethod?: string;
+  medicalNote?: string;
+  passCode?: string;
+  enrolledRoster?: string[];
 }
 
 export interface ChatMessage {

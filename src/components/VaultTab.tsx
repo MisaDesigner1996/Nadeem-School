@@ -92,7 +92,9 @@ export const VaultTab: React.FC<VaultTabProps> = ({
 }) => {
   const isParent = user.role === 'Parent';
   const isTeacher = user.role === 'Teacher';
+  const isYoungStudent = user.role === 'Student' && (user.yearNumber ?? 10) <= 5;
   const isStudent = user.role === 'Student' || user.role === 'StudentAdmin';
+  const canSelfOrderLunch = isParent || (isStudent && !isYoungStudent);
 
   const [internalSection, setInternalSection] = useState<VaultSectionId>('Den');
   const section = activeSection ?? internalSection;
@@ -122,6 +124,10 @@ export const VaultTab: React.FC<VaultTabProps> = ({
   const [menuCategory, setMenuCategory] = useState<'All' | LunchMenuItem['category']>('All');
   const [lunchTray, setLunchTray] = useState<{ item: LunchMenuItem; qty: number }[]>([]);
   const [qrCheckoutOpen, setQrCheckoutOpen] = useState(false);
+  const [lunchReceipt, setLunchReceipt] = useState<{
+    itemsLabel: string;
+    totalBhd: number;
+  } | null>(null);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState(20);
   const [topUpMethod, setTopUpMethod] = useState<'BenefitPay' | 'Debit/Credit Card' | 'Apple Pay'>(
@@ -145,6 +151,10 @@ export const VaultTab: React.FC<VaultTabProps> = ({
   const [sellCategory, setSellCategory] = useState('Student Craft');
   const [sellPrice, setSellPrice] = useState('35');
   const [confirmBuyItem, setConfirmBuyItem] = useState<NadinarItem | null>(null);
+  const [nadinarReceipt, setNadinarReceipt] = useState<{
+    item: NadinarItem;
+    orderId: string;
+  } | null>(null);
 
   // payGCC checkout state
   const [checkoutInvoice, setCheckoutInvoice] = useState<FeeInvoice | null>(null);
@@ -164,7 +174,7 @@ export const VaultTab: React.FC<VaultTabProps> = ({
     ? childrenList.filter((c) => user.childrenIds.includes(c.id))
     : isStudent
     ? childrenList.filter((c) => user.childrenIds.includes(c.id))
-    : childrenList.slice(0, 2);
+    : childrenList.filter((c) => c.classCode === user.classCode);
 
   const activeChild =
     visibleChildren.find((c) => c.id === activeChildId) || visibleChildren[0] || childrenList[0];
@@ -302,12 +312,10 @@ export const VaultTab: React.FC<VaultTabProps> = ({
     const summaryLabel = lunchTray
       .map((r) => (r.qty > 1 ? `${r.qty}x ${r.item.name}` : r.item.name))
       .join(' + ');
-    onOrderLunch(activeChild.id, summaryLabel, trayTotalBhd);
+    const paidAmount = trayTotalBhd;
+    onOrderLunch(activeChild.id, summaryLabel, paidAmount);
     setLunchTray([]);
-    setQrCheckoutOpen(false);
-    showToast(
-      `Paid BHD ${trayTotalBhd.toFixed(3)} for ${activeChild.name} · Logged to Daily Vendor Report.`
-    );
+    setLunchReceipt({ itemsLabel: summaryLabel, totalBhd: paidAmount });
   };
 
   const availableSubTabs: { id: VaultSectionId; label: string }[] = [
@@ -422,16 +430,6 @@ export const VaultTab: React.FC<VaultTabProps> = ({
                   {childInvoices[0]?.status || 'Paid'})
                 </span>
               </div>
-            </div>
-          )}
-
-          {isStudent && (
-            <div className="rounded-xl bg-[#EFECE5] px-4 py-2.5 text-xs text-stone-700 flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#1B4332] shrink-0" />
-              <span>
-                Financial invoices and tuition portals are restricted to Parents and the Finance
-                Team.
-              </span>
             </div>
           )}
 
@@ -667,7 +665,7 @@ export const VaultTab: React.FC<VaultTabProps> = ({
               <Utensils className="w-6 h-6 text-[#C6A464] shrink-0" />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={isYoungStudent ? 'grid grid-cols-1' : 'grid grid-cols-2 gap-2'}>
               {isParent ? (
                 <button
                   type="button"
@@ -680,32 +678,39 @@ export const VaultTab: React.FC<VaultTabProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setQrCheckoutOpen(true)}
+                  onClick={() => {
+                    setLunchReceipt(null);
+                    setQrCheckoutOpen(true);
+                  }}
                   className="min-h-[42px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
                   <QrCode className="w-4 h-4" />
                   <span>My Lunch QR Pass</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() =>
-                  isParent ? setLimitSettingsOpen((v) => !v) : setQrCheckoutOpen(true)
-                }
-                className="min-h-[42px] px-3 rounded-xl bg-[#EFECE5] text-[#1B4332] text-xs font-semibold flex items-center justify-center gap-1.5"
-              >
-                {isParent ? (
-                  <>
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Daily Spend Cap</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Tray ({trayCount})</span>
-                  </>
-                )}
-              </button>
+              {!isYoungStudent && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    isParent
+                      ? setLimitSettingsOpen((v) => !v)
+                      : (setLunchReceipt(null), setQrCheckoutOpen(true))
+                  }
+                  className="min-h-[42px] px-3 rounded-xl bg-[#EFECE5] text-[#1B4332] text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  {isParent ? (
+                    <>
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Daily Spend Cap</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Tray ({trayCount})</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             {isParent && limitSettingsOpen && onSetLunchLimit && (
@@ -737,7 +742,7 @@ export const VaultTab: React.FC<VaultTabProps> = ({
             )}
 
             <div className="rounded-xl bg-[#F6F0E3] px-3 py-2 text-[11px] text-stone-700 flex items-center justify-between gap-2">
-              <span>Automated Daily Vendor Settlement · Active</span>
+              <span>Cafeteria Pass Active · Nut-Free Campus</span>
               {isParent && (
                 <button
                   type="button"
@@ -755,10 +760,14 @@ export const VaultTab: React.FC<VaultTabProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="text-sm font-semibold text-stone-900">
-                  Cafeteria Vendor Menu &amp; Ordering
+                  {isYoungStudent
+                    ? 'Today’s Nut-Free Cafeteria Menu'
+                    : 'Cafeteria Menu & Pre-Order'}
                 </h4>
                 <p className="text-[11px] text-stone-500">
-                  Add meals to tray, then scan Student Lunch QR at counter
+                  {isYoungStudent
+                    ? 'Show your Student Lunch QR pass at the counter during lunch.'
+                    : 'Add meals to tray, then scan Student Lunch QR at counter'}
                 </p>
               </div>
             </div>
@@ -791,47 +800,56 @@ export const VaultTab: React.FC<VaultTabProps> = ({
                         {item.category} · {item.allergenNote} · BHD {item.priceBhd.toFixed(3)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {inTray > 0 && (
+                    {canSelfOrderLunch && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {inTray > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => removeFromTray(item.id)}
+                            className="w-7 h-7 rounded-lg bg-stone-100 text-stone-800 text-xs font-bold"
+                          >
+                            -
+                          </button>
+                        )}
+                        {inTray > 0 && (
+                          <span className="text-xs font-mono font-bold w-4 text-center tabular-nums">
+                            {inTray}
+                          </span>
+                        )}
                         <button
                           type="button"
-                          onClick={() => removeFromTray(item.id)}
-                          className="w-7 h-7 rounded-lg bg-stone-100 text-stone-800 text-xs font-bold"
+                          onClick={() => addToTray(item)}
+                          className="min-h-[34px] px-3 rounded-lg bg-[#1B4332] text-white text-xs font-semibold"
                         >
-                          -
+                          {inTray > 0 ? '+' : 'Add'}
                         </button>
-                      )}
-                      {inTray > 0 && (
-                        <span className="text-xs font-mono font-bold w-4 text-center tabular-nums">
-                          {inTray}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => addToTray(item)}
-                        className="min-h-[34px] px-3 rounded-lg bg-[#1B4332] text-white text-xs font-semibold"
-                      >
-                        {inTray > 0 ? '+' : 'Add'}
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
 
             {/* Tray Checkout Bar */}
-            {trayCount > 0 && (
+            {canSelfOrderLunch && trayCount > 0 && (
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => setQrCheckoutOpen(true)}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#C6A464] hover:bg-[#b59353] text-white text-xs font-bold flex items-center justify-between"
+                  onClick={() => {
+                    setLunchReceipt(null);
+                    setQrCheckoutOpen(true);
+                  }}
+                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#C6A464] hover:bg-[#b59353] text-white text-xs font-bold flex items-center justify-between gap-2"
                 >
-                  <span className="flex items-center gap-2">
-                    <QrCode className="w-4 h-4" />
-                    <span>Checkout Tray ({trayCount} items) via Lunch QR</span>
+                  <span className="flex items-center gap-2 text-left">
+                    <QrCode className="w-4 h-4 shrink-0" />
+                    <span>
+                      Checkout Tray ({trayCount} {trayCount === 1 ? 'item' : 'items'}) via Lunch QR
+                    </span>
                   </span>
-                  <span className="font-mono tabular-nums">BHD {trayTotalBhd.toFixed(3)}</span>
+                  <span className="font-mono tabular-nums shrink-0">
+                    BHD {trayTotalBhd.toFixed(3)}
+                  </span>
                 </button>
               </div>
             )}
@@ -879,7 +897,7 @@ export const VaultTab: React.FC<VaultTabProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-stone-500">
-                  Nadinars · Non-Cashable School Community Currency
+                  Nadinars · School Community Currency
                 </p>
                 <h3 className="text-2xl font-bold font-mono text-[#8C6D32] tabular-nums mt-0.5">
                   {activeChild.nadinarsBalance} Nadinars
@@ -888,10 +906,9 @@ export const VaultTab: React.FC<VaultTabProps> = ({
               <Coins className="w-6 h-6 text-[#C6A464]" />
             </div>
             <div className="rounded-xl bg-[#F6F0E3] px-3 py-2 text-[11px] text-stone-700 flex items-center gap-2">
-              <Lock className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
+              <Coins className="w-3.5 h-3.5 text-[#8C6D32] shrink-0" />
               <span>
-                Used by the Nadeen Community to buy &amp; sell school items and services. Cannot be
-                exchanged for real BHD money.
+                Earn and spend Nadinars on student crafts, club items, and peer services.
               </span>
             </div>
 
@@ -1042,10 +1059,10 @@ export const VaultTab: React.FC<VaultTabProps> = ({
             <div>
               <h3 className="text-base font-semibold text-stone-900">Nadeen Fees</h3>
               <p className="text-xs text-stone-500">
-                Invoicing &amp; payGCC local Bahrain payment gateway
+                Tuition invoices &amp; payGCC Bahrain payment gateway
               </p>
             </div>
-            <span className="text-xs font-semibold text-[#1B4332]">Parent Only</span>
+            <span className="text-xs font-semibold text-[#1B4332]">BHD · payGCC</span>
           </div>
 
           {childInvoices.map((inv) => (
@@ -1318,7 +1335,7 @@ export const VaultTab: React.FC<VaultTabProps> = ({
         </div>
       )}
 
-      {/* ================= FULL CAFETERIA QR CHECKOUT SCREEN ================= */}
+      {/* ================= FULL CAFETERIA QR CHECKOUT & RECEIPT SCREEN ================= */}
       {qrCheckoutOpen && (
         <div
           role="dialog"
@@ -1329,14 +1346,17 @@ export const VaultTab: React.FC<VaultTabProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setQrCheckoutOpen(false)}
+                onClick={() => {
+                  setQrCheckoutOpen(false);
+                  setLunchReceipt(null);
+                }}
                 aria-label="Back to Cafeteria"
                 className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center hover:bg-stone-100"
               >
                 <X className="w-4 h-4 text-stone-800" />
               </button>
               <span className="text-sm font-semibold text-stone-900">
-                Nadeen Pay · Cafeteria Checkout
+                Nadeen Pay · {lunchReceipt ? 'Meal Receipt' : 'Cafeteria Checkout'}
               </span>
             </div>
             <span className="text-xs font-mono font-bold text-[#1B4332]">
@@ -1344,108 +1364,211 @@ export const VaultTab: React.FC<VaultTabProps> = ({
             </span>
           </header>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            <div className="bg-white rounded-2xl border border-stone-200 p-4 flex flex-col items-center text-center space-y-2">
-              <p className="text-xs font-semibold text-stone-900">
-                {activeChild.fullName} · Student Lunch Card
-              </p>
-              <div className="w-28 h-28 bg-white p-2.5 rounded-xl border border-stone-200 flex items-center justify-center">
-                <svg viewBox="0 0 32 32" className="w-full h-full text-[#1B4332]">
-                  <rect x="2" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                  <rect x="5" y="5" width="4" height="4" fill="currentColor" />
-                  <rect x="20" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                  <rect x="23" y="5" width="4" height="4" fill="currentColor" />
-                  <rect x="2" y="20" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                  <rect x="5" y="23" width="4" height="4" fill="currentColor" />
-                  <rect x="15" y="4" width="3" height="3" fill="currentColor" />
-                  <rect x="14" y="14" width="4" height="4" fill="#C6A464" />
-                  <rect x="20" y="15" width="3" height="5" fill="currentColor" />
-                  <rect x="25" y="20" width="5" height="5" fill="currentColor" />
-                  <rect x="15" y="22" width="4" height="8" fill="currentColor" />
-                </svg>
-              </div>
-              <p className="text-xs font-mono font-semibold text-stone-600">
-                PASS #{activeChild.id.toUpperCase()} · Daily Limit BHD {dailyLimit.toFixed(3)}
-              </p>
-            </div>
-
-            {lunchTray.length > 0 ? (
-              <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-3">
-                <p className="text-xs font-semibold text-stone-900">Tray Order Summary</p>
-                <div className="space-y-1.5 text-xs">
-                  {lunchTray.map((row) => (
-                    <div key={row.item.id} className="flex justify-between">
-                      <span className="text-stone-700">
-                        {row.qty}x {row.item.name}
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums">
-                        BHD {(row.item.priceBhd * row.qty).toFixed(3)}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="pt-2 border-t border-stone-200 flex justify-between font-bold text-[#1B4332]">
-                    <span>Total Deducted from Lunch Wallet</span>
-                    <span className="font-mono tabular-nums">BHD {trayTotalBhd.toFixed(3)}</span>
-                  </div>
+          {lunchReceipt ? (
+            <div className="flex-1 overflow-y-auto p-5 flex flex-col justify-center">
+              <div className="bg-white rounded-3xl border border-stone-200 p-5 space-y-4 text-center shadow-xs">
+                <div className="w-12 h-12 rounded-full bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-stone-900">Cafeteria Order Paid</h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Logged to Daily Vendor Consumption Report
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-4 text-left space-y-1.5 text-xs">
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500 shrink-0">Student</span>
+                    <span className="font-semibold text-right">{activeChild.fullName}</span>
+                  </p>
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500 shrink-0">Items</span>
+                    <span className="font-medium text-right">{lunchReceipt.itemsLabel}</span>
+                  </p>
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500 shrink-0">Paid via Lunch QR</span>
+                    <span className="font-mono font-bold text-[#1B4332]">
+                      BHD {lunchReceipt.totalBhd.toFixed(3)}
+                    </span>
+                  </p>
+                  <p className="flex justify-between gap-2 pt-1.5 border-t border-stone-200">
+                    <span className="text-stone-500">Remaining Balance</span>
+                    <span className="font-mono font-bold">
+                      BHD {activeChild.lunchBalanceBhd.toFixed(3)}
+                    </span>
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={handleCompleteLunchQrPayment}
+                  onClick={() => {
+                    setLunchReceipt(null);
+                    setQrCheckoutOpen(false);
+                  }}
                   className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold"
                 >
-                  Scan &amp; Pay BHD {trayTotalBhd.toFixed(3)}
+                  Done
                 </button>
               </div>
-            ) : (
-              <div className="bg-white rounded-2xl border border-stone-200 p-4 text-xs text-center text-stone-600">
-                Present this pass at the Nadeen Cafeteria counter or add menu items to your tray to
-                pre-order.
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="bg-white rounded-2xl border border-stone-200 p-4 flex flex-col items-center text-center space-y-2">
+                <p className="text-xs font-semibold text-stone-900">
+                  {activeChild.fullName} · Student Lunch Card
+                </p>
+                <div className="w-28 h-28 bg-white p-2.5 rounded-xl border border-stone-200 flex items-center justify-center">
+                  <svg viewBox="0 0 32 32" className="w-full h-full text-[#1B4332]">
+                    <rect x="2" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
+                    <rect x="5" y="5" width="4" height="4" fill="currentColor" />
+                    <rect x="20" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
+                    <rect x="23" y="5" width="4" height="4" fill="currentColor" />
+                    <rect x="2" y="20" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
+                    <rect x="5" y="23" width="4" height="4" fill="currentColor" />
+                    <rect x="15" y="4" width="3" height="3" fill="currentColor" />
+                    <rect x="14" y="14" width="4" height="4" fill="#C6A464" />
+                    <rect x="20" y="15" width="3" height="5" fill="currentColor" />
+                    <rect x="25" y="20" width="5" height="5" fill="currentColor" />
+                    <rect x="15" y="22" width="4" height="8" fill="currentColor" />
+                  </svg>
+                </div>
+                <p className="text-xs font-mono font-semibold text-stone-600">
+                  PASS #{activeChild.id.toUpperCase()} · Daily Limit BHD {dailyLimit.toFixed(3)}
+                </p>
               </div>
-            )}
-          </div>
+
+              {lunchTray.length > 0 ? (
+                <div className="bg-white rounded-2xl border border-stone-200 p-4 space-y-3">
+                  <p className="text-xs font-semibold text-stone-900">Tray Order Summary</p>
+                  <div className="space-y-1.5 text-xs">
+                    {lunchTray.map((row) => (
+                      <div key={row.item.id} className="flex justify-between">
+                        <span className="text-stone-700">
+                          {row.qty}x {row.item.name}
+                        </span>
+                        <span className="font-mono font-semibold tabular-nums">
+                          BHD {(row.item.priceBhd * row.qty).toFixed(3)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="pt-2 border-t border-stone-200 flex justify-between font-bold text-[#1B4332]">
+                      <span>Total Deducted from Lunch Wallet</span>
+                      <span className="font-mono tabular-nums">BHD {trayTotalBhd.toFixed(3)}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCompleteLunchQrPayment}
+                    className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold"
+                  >
+                    Scan &amp; Pay BHD {trayTotalBhd.toFixed(3)}
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-stone-200 p-4 text-xs text-center text-stone-600">
+                  {isYoungStudent
+                    ? 'Show this Student Lunch Pass at the Dilmunia Cafeteria counter so staff can scan your parent-funded meal.'
+                    : 'Present this pass at the Nadeen Cafeteria counter or add menu items to your tray to pre-order.'}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* ================= NADINARS CONFIRM PURCHASE MODAL ================= */}
-      {confirmBuyItem && (
+      {/* ================= NADINARS CONFIRM PURCHASE & RECEIPT MODAL ================= */}
+      {(confirmBuyItem || nadinarReceipt) && (
         <div
           role="dialog"
           aria-modal="true"
           className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end justify-center p-3"
         >
           <div className="w-full bg-white rounded-3xl p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-stone-900">Confirm Nadinars Exchange</h3>
-              <button
-                type="button"
-                onClick={() => setConfirmBuyItem(null)}
-                className="p-2 rounded-xl hover:bg-stone-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-4 space-y-1 text-xs">
-              <p className="text-sm font-semibold text-stone-900">{confirmBuyItem.title}</p>
-              <p className="text-stone-600">
-                Seller: {confirmBuyItem.sellerName || 'Nadeen School Community'}
-              </p>
-              <p className="font-mono font-bold text-[#8C6D32] pt-1">
-                Price: {confirmBuyItem.costNadinars} Nadinars
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onRedeemNadinar(activeChild.id, confirmBuyItem.id);
-                showToast(
-                  `Claimed "${confirmBuyItem.title}" for ${confirmBuyItem.costNadinars} Nadinars.`
-                );
-                setConfirmBuyItem(null);
-              }}
-              className="w-full min-h-[46px] rounded-xl bg-[#C6A464] text-white text-sm font-semibold"
-            >
-              Confirm Purchase ({confirmBuyItem.costNadinars} ND)
-            </button>
+            {nadinarReceipt ? (
+              <div className="space-y-4 text-center">
+                <div className="w-12 h-12 rounded-full bg-[#C6A464]/15 text-[#8C6D32] flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-stone-900">Nadinars Order Confirmed</h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Ready for collection at Dilmunia Student Store · Break Time
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-4 text-left space-y-1.5 text-xs">
+                  <p className="flex justify-between">
+                    <span className="text-stone-500">Order Reference</span>
+                    <span className="font-mono font-bold text-[#1B4332]">
+                      {nadinarReceipt.orderId}
+                    </span>
+                  </p>
+                  <p className="flex justify-between gap-2">
+                    <span className="text-stone-500">Item</span>
+                    <span className="font-semibold text-right">{nadinarReceipt.item.title}</span>
+                  </p>
+                  <p className="flex justify-between">
+                    <span className="text-stone-500">Spent</span>
+                    <span className="font-mono font-bold text-[#8C6D32]">
+                      {nadinarReceipt.item.costNadinars} ND
+                    </span>
+                  </p>
+                  <p className="flex justify-between pt-1.5 border-t border-stone-200">
+                    <span className="text-stone-500">Remaining Balance</span>
+                    <span className="font-mono font-bold text-stone-900">
+                      {activeChild.nadinarsBalance} ND
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNadinarReceipt(null)}
+                  className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              confirmBuyItem && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-semibold text-stone-900">
+                      Confirm Nadinars Exchange
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmBuyItem(null)}
+                      className="p-2 rounded-xl hover:bg-stone-100"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-4 space-y-1 text-xs">
+                    <p className="text-sm font-semibold text-stone-900">{confirmBuyItem.title}</p>
+                    <p className="text-stone-600">
+                      Seller: {confirmBuyItem.sellerName || 'Nadeen School Community'}
+                    </p>
+                    <p className="font-mono font-bold text-[#8C6D32] pt-1">
+                      Price: {confirmBuyItem.costNadinars} Nadinars · Balance after:{' '}
+                      {Math.max(0, activeChild.nadinarsBalance - confirmBuyItem.costNadinars)} ND
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const bought = confirmBuyItem;
+                      onRedeemNadinar(activeChild.id, bought.id);
+                      setConfirmBuyItem(null);
+                      setNadinarReceipt({
+                        item: bought,
+                        orderId: `#ND-${Math.floor(1000 + Math.random() * 8999)}`,
+                      });
+                    }}
+                    className="w-full min-h-[46px] rounded-xl bg-[#C6A464] text-white text-sm font-semibold"
+                  >
+                    Confirm Purchase ({confirmBuyItem.costNadinars} ND)
+                  </button>
+                </>
+              )
+            )}
           </div>
         </div>
       )}
@@ -1890,7 +2013,7 @@ export const VaultTab: React.FC<VaultTabProps> = ({
                 className="min-h-[44px] rounded-xl border border-stone-300 text-stone-800 text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Test Payer Checkout</span>
+                <span>Open Payer Link</span>
               </button>
             </div>
           </div>

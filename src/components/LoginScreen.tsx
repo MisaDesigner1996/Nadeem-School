@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, ArrowRight, ShieldCheck, Globe } from 'lucide-react';
+import { ArrowRight, Globe } from 'lucide-react';
 import { DEMO_USERS, NADEEN_ASSETS } from '../data/mockData';
 import type { LoginCategory, SessionUser } from '../types/nadeen';
 
@@ -16,6 +16,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     'student_secondary' | 'student_young' | 'student_admin'
   >('student_secondary');
   const [errorMsg, setErrorMsg] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const handleCategoryChange = (next: LoginCategory) => {
     setCategory(next);
@@ -116,11 +117,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
             })}
           </div>
 
-          {/* Student Tier Selector when Student category is chosen */}
+          {/* Student Account Selector */}
           {category === 'Student' && (
             <div className="mt-3 pt-3 border-t border-stone-100">
               <p className="text-xs font-medium text-stone-500 mb-2">
-                Select student year tier to preview permissions:
+                Select student year group:
               </p>
               <div className="grid grid-cols-3 gap-1.5">
                 <button
@@ -132,7 +133,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                       : 'border-stone-200 text-stone-600 hover:border-stone-300'
                   }`}
                 >
-                  Year 10 · Full
+                  Year 10
                 </button>
                 <button
                   type="button"
@@ -143,7 +144,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                       : 'border-stone-200 text-stone-600 hover:border-stone-300'
                   }`}
                 >
-                  Year 3 · Class Only
+                  Year 3
                 </button>
                 <button
                   type="button"
@@ -193,6 +194,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
               <p className="text-xs text-red-700 font-medium">{errorMsg}</p>
             )}
 
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                className="text-xs font-medium text-[#1B4332] hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleGoogleSignIn}
@@ -211,46 +222,41 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
               type="submit"
               className="w-full min-h-[48px] px-4 bg-[#1B4332] hover:bg-[#143325] text-white text-sm font-semibold rounded-xl shadow-sm active:scale-[0.99] transition-all whitespace-nowrap"
             >
-              Sign In as {activeUserPreview.role === 'StudentAdmin' ? 'Student Admin' : activeUserPreview.role}
+              Sign In
             </button>
           </form>
 
-          {/* Nadeen Lab (Student Sandbox) Switch matching Page 1 */}
-          <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-stone-800 truncate">
-                Nadeen Lab (Student Sandbox)
-              </p>
-              <p className="text-xs text-stone-500">
-                {activeUserPreview.canUseLab
-                  ? 'Launch directly into AI & Algorithm Lab'
-                  : 'Available for Secondary Students & Staff'}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={labToggle}
-              aria-label="Toggle Nadeen Lab Student Sandbox"
-              disabled={!activeUserPreview.canUseLab}
-              onClick={() => setLabToggle((v) => !v)}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-                !activeUserPreview.canUseLab
-                  ? 'bg-stone-200 opacity-50 cursor-not-allowed'
-                  : labToggle
-                  ? 'bg-[#1B4332]'
-                  : 'bg-stone-300'
-              }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                  labToggle ? 'translate-x-6' : 'translate-x-1'
+          {/* Nadeen Lab (Student Sandbox) Switch */}
+          {activeUserPreview.canUseLab && (
+            <div className="mt-5 pt-4 border-t border-stone-100 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-stone-800 truncate">
+                  Nadeen Lab
+                </p>
+                <p className="text-xs text-stone-500">
+                  Launch directly into AI &amp; Algorithm Lab
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={labToggle}
+                aria-label="Toggle Nadeen Lab"
+                onClick={() => setLabToggle((v) => !v)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                  labToggle ? 'bg-[#1B4332]' : 'bg-stone-300'
                 }`}
-              />
-            </button>
-          </div>
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    labToggle ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
 
-          {/* Unauthenticated Public Entry (Nadeen Life + Enrollment Chat) */}
+          {/* Guest Entry (Nadeen Life + Admissions) */}
           <div className="mt-5 pt-4 border-t border-stone-100">
             <button
               type="button"
@@ -263,19 +269,57 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
               </span>
               <ArrowRight className="w-4 h-4 text-stone-500 shrink-0" />
             </button>
-            <div className="mt-2.5 flex items-center justify-center gap-2 text-xs text-stone-500">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />
-              <span>Accounts managed by Nadeen Administration</span>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Subtle note on walled-off admin/finance portals */}
-      <div className="mt-4 max-w-md mx-auto flex items-center justify-center gap-2 text-xs text-stone-500 text-center px-2">
-        <Lock className="w-3.5 h-3.5 shrink-0" />
-        <span>Admin &amp; Financial Portals operate separately from the mobile app.</span>
-      </div>
+      {helpOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Account & Password Help"
+          className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end justify-center p-3"
+        >
+          <div className="w-full bg-white rounded-3xl p-5 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-stone-900">Need Help Signing In?</h3>
+              <button
+                type="button"
+                onClick={() => setHelpOpen(false)}
+                className="px-2.5 py-1 rounded-lg bg-[#EFECE5] text-xs font-semibold text-stone-700"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-stone-600 leading-relaxed">
+              Your Nadeen Wolf email and password are sent to your family or staff inbox upon
+              enrollment. You can also sign in instantly using your <strong>@nadeen.bh</strong>{' '}
+              Google account above.
+            </p>
+            <div className="rounded-xl bg-[#FAF9F6] border border-stone-200 p-3 text-xs text-stone-700 space-y-1">
+              <p>
+                <strong>Password Reset:</strong> Contact Nadeen IT Support at{' '}
+                <span className="font-medium text-[#1B4332]">support@nadeen.bh</span> or Dilmunia
+                Reception.
+              </p>
+              <p>
+                <strong>Prospective Families:</strong> Browse public updates and message Admissions
+                directly as a guest.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setHelpOpen(false);
+                onLogin(DEMO_USERS.public_guest, false);
+              }}
+              className="w-full min-h-[44px] rounded-xl bg-[#1B4332] text-white text-xs font-semibold"
+            >
+              Message Admissions as Guest
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

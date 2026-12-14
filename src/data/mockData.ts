@@ -52,7 +52,7 @@ export const DEMO_USERS: Record<string, SessionUser> = {
     role: 'Parent',
     loginCategory: 'Parent',
     childrenIds: ['child-layla', 'child-zaid'],
-    canUseLab: false,
+    canUseLab: true,
   },
   student_secondary: {
     id: 'usr-student-10',
@@ -74,7 +74,7 @@ export const DEMO_USERS: Record<string, SessionUser> = {
     yearNumber: 3,
     classCode: '3A',
     childrenIds: ['child-maya'],
-    canUseLab: false,
+    canUseLab: true,
   },
   student_admin: {
     id: 'usr-student-admin',
@@ -428,7 +428,7 @@ export const INITIAL_STREAMS: LiveEventStream[] = [
     scheduledTime: 'Streaming Now',
     vimeoPrivateId: 'vimeo-private-894120',
     thumbnail: NADEEN_ASSETS.sportsDay,
-    description: 'Private community-only Vimeo stream. Protected from external public indexing.',
+    description: 'Live coverage from the Dilmunia Athletics Track — inter-house relay & field finals.',
   },
   {
     id: 'stream-2',
@@ -454,6 +454,15 @@ export const INITIAL_ACTIVITIES: AfterSchoolActivity[] = [
     enrolledCount: 16,
     capacity: 20,
     enrolled: true,
+    enrolledChildName: 'Zaid Al-Khalifa (Year 8)',
+    pickupMethod: 'Parent Pickup · Main Gate',
+    passCode: 'JOIN-2026-4108',
+    enrolledRoster: [
+      'Zaid Al-Khalifa (Year 8)',
+      'Layla Al-Khalifa (Year 5)',
+      'Omar Al-Mansoor (Year 7)',
+      'Maya Hassan (Year 9)',
+    ],
   },
   {
     id: 'act-2',
@@ -465,6 +474,11 @@ export const INITIAL_ACTIVITIES: AfterSchoolActivity[] = [
     enrolledCount: 21,
     capacity: 24,
     enrolled: false,
+    enrolledRoster: [
+      'Tariq Zayed (Year 5)',
+      'Noah Carter (Year 6)',
+      'Yusuf Al-Doseri (Year 4)',
+    ],
   },
   {
     id: 'act-3',
@@ -476,6 +490,11 @@ export const INITIAL_ACTIVITIES: AfterSchoolActivity[] = [
     enrolledCount: 14,
     capacity: 15,
     enrolled: false,
+    enrolledRoster: [
+      'Hana Mahmood (Year 6)',
+      'Adam Khalid (Year 5)',
+      'Salma Al-Arayedh (Year 8)',
+    ],
   },
   {
     id: 'act-4',
@@ -487,6 +506,10 @@ export const INITIAL_ACTIVITIES: AfterSchoolActivity[] = [
     enrolledCount: 11,
     capacity: 16,
     enrolled: false,
+    enrolledRoster: [
+      'Reem Al-Jalahma (Year 9)',
+      'Kareem Fakhro (Year 10)',
+    ],
   },
 ];
 
@@ -692,6 +715,39 @@ export const INITIAL_DOCUMENTS: DenDocument[] = [
     mFilesRef: 'MF-2026-Y3A-093',
     summary: 'Strong reading fluency and enthusiastic participation in Class 3A Circle Time.',
   },
+  {
+    id: 'doc-6',
+    childId: 'child-maya',
+    title: 'Class 3A CPR & Medical Clearance',
+    category: 'Medical',
+    updatedAt: 'January 2027',
+    statusText: 'Active · Nut-free care plan',
+    fileSize: '390 KB PDF',
+    mFilesRef: 'MF-2027-Y3A-114',
+    summary: 'Verified Bahrain CPR on file with school nurse medical excursion clearance.',
+  },
+  {
+    id: 'doc-7',
+    childId: 'child-tariq',
+    title: 'Year 11 IGCSE Mock Transcript',
+    category: 'Report Card',
+    updatedAt: 'January 2027',
+    statusText: 'Download PDF · Verified by M-Files',
+    fileSize: '1.6 MB PDF',
+    mFilesRef: 'MF-2027-Y11-502',
+    summary: 'Predicted A* in Computer Science, Mathematics, and Digital Media Leadership.',
+  },
+  {
+    id: 'doc-8',
+    childId: 'child-tariq',
+    title: 'Student Admin Governance Charter',
+    category: 'Letter',
+    updatedAt: 'September 2026',
+    statusText: 'Signed & Active · Term 2',
+    fileSize: '510 KB PDF',
+    mFilesRef: 'MF-2026-ADM-019',
+    summary: 'Supervised content moderation agreement signed by Principal & Student Council.',
+  },
 ];
 
 export const INITIAL_SIGN_FORMS: SignPermissionForm[] = [
@@ -725,6 +781,30 @@ export const INITIAL_SIGN_FORMS: SignPermissionForm[] = [
     status: 'Pending Signature',
     description:
       'Permission for Zaid Al-Khalifa (Year 8A) to represent Nadeen Coding Club off-campus.',
+  },
+  {
+    id: 'sign-4',
+    childId: 'child-maya',
+    title: 'Year 3 Al Areen Wildlife Park Excursion',
+    eventDate: 'Wednesday · 24 Feb 2027',
+    provider: 'DocuSign',
+    status: 'Signed',
+    signedBy: 'Noora Al-Khalifa',
+    signedAt: '02 Feb 2027 · 09:15 AM',
+    description:
+      'Parent authorization for Maya Al-Khalifa (Class 3A) to attend the guided nature trip with Pup Tracker wristband.',
+  },
+  {
+    id: 'sign-5',
+    childId: 'child-tariq',
+    title: 'Gulf Youth AI & Digital Citizenship Summit',
+    eventDate: 'Monday · 01 Mar 2027',
+    provider: 'Adobe Sign',
+    status: 'Signed',
+    signedBy: 'Hassan Al-Mansoor',
+    signedAt: '04 Feb 2027 · 11:30 AM',
+    description:
+      'Parent consent for Tariq Hassan (Year 11) to present the Nadeen Lab project.',
   },
 ];
 
@@ -790,6 +870,30 @@ export const INITIAL_LUNCH_TXS: LunchTransaction[] = [
     itemName: 'Roasted Veggie & Halloumi Wrap',
     amountBhd: -1.6,
     dateLabel: 'Today · 12:40 PM',
+    type: 'Meal Purchase',
+  },
+  {
+    id: 'ltx-5',
+    childId: 'child-maya',
+    itemName: 'Grilled Chicken & Herb Rice Bowl (Parent Pre-order)',
+    amountBhd: -1.85,
+    dateLabel: 'Today · 11:50 AM',
+    type: 'Meal Purchase',
+  },
+  {
+    id: 'ltx-6',
+    childId: 'child-maya',
+    itemName: 'Nadeen Pay Wallet Top-up (BenefitPay)',
+    amountBhd: 15.0,
+    dateLabel: '03 Feb 2027',
+    type: 'Parent Top-up',
+  },
+  {
+    id: 'ltx-7',
+    childId: 'child-tariq',
+    itemName: 'Roasted Veggie & Halloumi Wrap + Fresh Orange Juice',
+    amountBhd: -2.15,
+    dateLabel: 'Today · 12:35 PM',
     type: 'Meal Purchase',
   },
 ];
