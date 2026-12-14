@@ -8,6 +8,7 @@ import {
   Lock,
   Plus,
   Bell,
+  Newspaper,
   Play,
   Users,
   Calendar,
@@ -282,14 +283,22 @@ export const FeedTab: React.FC<FeedTabProps> = ({
     setJoinStep(preferredStep || (act.enrolled ? 'manage' : 'details'));
   };
 
-  const visibleSubTabs: { id: FeedSubSection; label: string }[] = [
-    { id: 'Pack', label: 'The Pack' },
-    { id: 'Circle', label: 'Circle' },
-    { id: 'Bear', label: 'Bear' },
-    { id: 'Now', label: 'Now' },
-    { id: 'Join', label: 'Join' },
-    ...(isStudentAdmin || isTeacher ? [{ id: 'Moderation' as FeedSubSection, label: 'Mod Queue' }] : []),
-    ...(isTeacher ? [{ id: 'PupTracker' as FeedSubSection, label: 'Pup Tracker' }] : []),
+  const visibleSubTabs: {
+    id: FeedSubSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'Pack', label: 'Feed', icon: Newspaper },
+    { id: 'Circle', label: 'Alerts', icon: Bell },
+    { id: 'Bear', label: 'Bear', icon: Compass },
+    { id: 'Now', label: 'Live', icon: Radio },
+    { id: 'Join', label: 'Clubs', icon: Calendar },
+    ...(isStudentAdmin || isTeacher
+      ? [{ id: 'Moderation' as FeedSubSection, label: 'Review', icon: ShieldAlert }]
+      : []),
+    ...(isTeacher
+      ? [{ id: 'PupTracker' as FeedSubSection, label: 'GPS', icon: MapPin }]
+      : []),
   ];
 
   // Filter Pack posts by year-tier rules
@@ -442,22 +451,34 @@ export const FeedTab: React.FC<FeedTabProps> = ({
         )}
         {visibleSubTabs.map((item) => {
           const active = subSection === item.id;
+          const SubIcon = item.icon;
           const badgeCount =
-            item.id === 'Moderation' ? moderationQueuePosts.length : 0;
+            item.id === 'Moderation'
+              ? moderationQueuePosts.length
+              : item.id === 'Circle'
+              ? circles.filter((c) => !c.acknowledged).length
+              : 0;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => onSubSectionChange(item.id)}
-              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                 active
-                  ? 'bg-[#1B4332] text-white'
+                  ? 'bg-[#1B4332] text-white shadow-2xs'
                   : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
               }`}
             >
+              <SubIcon className={`w-3.5 h-3.5 ${active ? 'text-[#D4B77E]' : 'text-[#1B4332]'}`} />
               <span>{item.label}</span>
               {badgeCount > 0 && (
-                <span className="tabular-nums text-[11px] opacity-85">({badgeCount})</span>
+                <span
+                  className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
+                    active ? 'bg-[#C6A464] text-white' : 'bg-[#F6F0E3] text-[#8C6D32]'
+                  }`}
+                >
+                  {badgeCount}
+                </span>
               )}
             </button>
           );
@@ -955,19 +976,27 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       {subSection === 'Circle' && (
         <section className="space-y-3">
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-stone-900">Nadeen Circle</h2>
-              <p className="text-xs text-stone-500">
-                Official announcements &amp; Tier-1 home-screen alerts
-              </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-stone-900 truncate">
+                  School Alerts · Circle
+                </h2>
+                <p className="text-xs text-stone-500 truncate">
+                  Official notices &amp; read receipts
+                </p>
+              </div>
             </div>
             {isTeacher && (
               <button
                 type="button"
                 onClick={() => setCircleFormOpen((v) => !v)}
-                className="min-h-[40px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1"
               >
-                New Notice
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Notice</span>
               </button>
             )}
           </div>
@@ -1130,18 +1159,24 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       {subSection === 'Bear' && (
         <section className="space-y-3">
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-stone-900">Nadeen Bear Around the World</h2>
-              <p className="text-xs text-stone-500">
-                {new Set(bears.map((b) => b.country)).size} countries visited · {bears.length} sightings
-              </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#F6F0E3] text-[#8C6D32] flex items-center justify-center shrink-0">
+                <Compass className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-stone-900 truncate">Nadeen Bear</h2>
+                <p className="text-xs text-stone-500 truncate">
+                  {new Set(bears.map((b) => b.country)).size} countries · {bears.length} travel photos
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => setBearFormOpen((v) => !v)}
-              className="min-h-[40px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1"
             >
-              Add Sighting
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Photo</span>
             </button>
           </div>
 
@@ -1283,11 +1318,16 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       {/* ================= NADEEN NOW (VIMEO PRIVATE STREAMS) ================= */}
       {subSection === 'Now' && (
         <section className="space-y-3">
-          <div className="bg-white rounded-2xl border border-stone-200/80 p-4">
-            <h2 className="text-base font-semibold text-stone-900">Nadeen Now · Live Streams</h2>
-            <p className="text-xs text-stone-500 mt-0.5">
-              Live campus broadcasts &amp; upcoming school events
-            </p>
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+              <Radio className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-stone-900">Live Events · Nadeen Now</h2>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Watch live campus broadcasts &amp; set reminders
+              </p>
+            </div>
           </div>
 
           {streams.map((stream) => (
@@ -1413,13 +1453,18 @@ export const FeedTab: React.FC<FeedTabProps> = ({
         <section className="space-y-3">
           <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-stone-900">
-                  Nadeen Join · After-School Activities
-                </h2>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  Sign up and manage weekly extracurricular schedules
-                </p>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold text-stone-900 truncate">
+                    After-School Clubs
+                  </h2>
+                  <p className="text-xs text-stone-500 truncate">
+                    Sign up &amp; view weekly club passes
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-xs font-semibold text-[#1B4332] tabular-nums">
@@ -2188,6 +2233,34 @@ export const FeedTab: React.FC<FeedTabProps> = ({
           </header>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {(joinStep === 'details' || joinStep === 'form' || joinStep === 'confirmed') && (
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-semibold">
+                {[
+                  { id: 'details', label: '1. Club Info' },
+                  { id: 'form', label: '2. Student & Gate' },
+                  { id: 'confirmed', label: '3. Club Pass' },
+                ].map((step) => {
+                  const active = joinStep === step.id;
+                  const completed =
+                    (joinStep === 'form' && step.id === 'details') ||
+                    (joinStep === 'confirmed' && step.id !== 'confirmed');
+                  return (
+                    <div
+                      key={step.id}
+                      className={`rounded-lg px-2 py-1.5 text-center border ${
+                        active
+                          ? 'bg-[#1B4332] border-[#1B4332] text-white'
+                          : completed
+                          ? 'bg-[#1B4332]/10 border-[#1B4332]/20 text-[#1B4332]'
+                          : 'bg-white border-stone-200 text-stone-500'
+                      }`}
+                    >
+                      {step.label}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {/* Step 1: Details & Conflict Check */}
             {joinStep === 'details' && (() => {
               const conflict = getConflictingActivity(activeActivity);

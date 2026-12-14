@@ -1,5 +1,19 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Languages, Plus, Send, ShieldCheck, Trash2, Users, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Languages,
+  Plus,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Users,
+  X,
+  MessageCircle,
+  GraduationCap,
+  Building2,
+  Trophy,
+  ChevronRight,
+} from 'lucide-react';
 import { censorBadWords, NADEEN_ASSETS } from '../data/mockData';
 import type { ChatThread, SessionUser } from '../types/nadeen';
 
@@ -250,34 +264,36 @@ export const ChatTab: React.FC<ChatTabProps> = ({
     );
   }
 
+  const filterMeta: {
+    id: ChatFilterId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'All', label: 'All', icon: MessageCircle },
+    ...((user.role === 'Student' || user.role === 'StudentAdmin')
+      ? []
+      : [{ id: 'Howl' as const, label: 'Class Groups', icon: Users }]),
+    { id: 'Teachers', label: 'Teachers', icon: GraduationCap },
+    { id: 'Admin', label: 'Office', icon: Building2 },
+    { id: 'Clubs', label: 'Clubs', icon: Trophy },
+  ];
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        {/* Filter Pills matching Page 2 Screenshot + Nadeen Howl */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 flex-1">
-          {(['All', 'Howl', 'Teachers', 'Admin', 'Clubs'] as const)
-            .filter((tab) =>
-              (user.role === 'Student' || user.role === 'StudentAdmin') && tab === 'Howl'
-                ? false
-                : true
-            )
-            .map((tab) => {
-              const active = filter === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilter(tab)}
-                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#C6A464] text-white'
-                      : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
-                  }`}
-                >
-                  {tab === 'Howl' ? 'Howl Groups' : tab}
-                </button>
-              );
-            })}
+    <div className="space-y-3.5">
+      {/* Friendly Header Card */}
+      <div className="bg-white rounded-2xl border border-stone-200/80 p-3.5 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+            <MessageCircle className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-stone-900 truncate">
+              Messages &amp; Class Groups
+            </h2>
+            <p className="text-[11px] text-stone-500 truncate">
+              Verified teachers, office &amp; Arabic translation
+            </p>
+          </div>
         </div>
         {onCreateThread && (
           <button
@@ -286,9 +302,32 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             className="min-h-[38px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold flex items-center gap-1 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New 1:1</span>
+            <span>New Chat</span>
           </button>
         )}
+      </div>
+
+      {/* Filter Tabs with Icons */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        {filterMeta.map((tab) => {
+          const active = filter === tab.id;
+          const TabIcon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                active
+                  ? 'bg-[#C6A464] text-white shadow-2xs'
+                  : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
+              }`}
+            >
+              <TabIcon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {newChatOpen && onCreateThread && (
@@ -396,20 +435,31 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               </div>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                handleOpenThread(thread.id);
-                if (!thread.translatedToArabic) {
-                  handleTranslateLastMessages(thread);
-                }
-              }}
-              title="Translate to Arabic"
-              aria-label={`Translate ${thread.title} to Arabic`}
-              className="min-w-[38px] min-h-[38px] rounded-lg border border-stone-200 text-[#1B4332] flex items-center justify-center hover:bg-stone-50 shrink-0"
-            >
-              <Languages className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  handleOpenThread(thread.id);
+                  if (!thread.translatedToArabic) {
+                    handleTranslateLastMessages(thread);
+                  }
+                }}
+                title="Translate to Arabic"
+                aria-label={`Translate ${thread.title} to Arabic`}
+                className="min-w-[38px] min-h-[38px] px-2 rounded-xl border border-stone-200 text-[#1B4332] flex items-center justify-center gap-1 hover:bg-stone-50 shrink-0 text-[11px] font-semibold"
+              >
+                <Languages className="w-3.5 h-3.5" />
+                <span>AR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenThread(thread.id)}
+                aria-label={`Open ${thread.title}`}
+                className="min-w-[28px] min-h-[38px] flex items-center justify-center text-stone-400 hover:text-[#1B4332]"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         ))}
       </div>

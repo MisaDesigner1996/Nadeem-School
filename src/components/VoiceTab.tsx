@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { BarChart3, Plus, Radio, Calendar, ArrowRight, CheckCircle2, X } from 'lucide-react';
+import {
+  BarChart3,
+  Plus,
+  Radio,
+  Calendar,
+  ArrowRight,
+  CheckCircle2,
+  X,
+  Vote,
+  Globe,
+  Users,
+} from 'lucide-react';
 import type { FeedSubSection, PulsePoll, SessionUser } from '../types/nadeen';
 
 interface VoiceTabProps {
@@ -56,11 +67,18 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-stone-900">Nadeen Pulse · Pack Voice</h2>
-          <p className="text-xs text-stone-500">
-            Official school, year-group, and class polls
-          </p>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#F6F0E3] text-[#8C6D32] flex items-center justify-center shrink-0">
+            <Vote className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-stone-900 truncate">
+              School Polls · Nadeen Pulse
+            </h2>
+            <p className="text-xs text-stone-500 truncate">
+              Tap an option below to cast your vote
+            </p>
+          </div>
         </div>
         {isTeacher && (
           <button
@@ -88,18 +106,26 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
 
       {/* Audience Filter */}
       <div className="grid grid-cols-3 p-1 bg-[#EFECE5] rounded-xl">
-        {(['All', 'School', 'Class'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setAudienceFilter(tab)}
-            className={`min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-              audienceFilter === tab ? 'bg-white text-[#1B4332] shadow-xs' : 'text-stone-600'
-            }`}
-          >
-            {tab === 'All' ? 'All Polls' : tab === 'School' ? 'Whole School' : 'Year & Class'}
-          </button>
-        ))}
+        {[
+          { id: 'All' as const, label: 'All Polls', icon: BarChart3 },
+          { id: 'School' as const, label: 'Whole School', icon: Globe },
+          { id: 'Class' as const, label: 'Year & Class', icon: Users },
+        ].map((tab) => {
+          const TabIcon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAudienceFilter(tab.id)}
+              className={`min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                audienceFilter === tab.id ? 'bg-white text-[#1B4332] shadow-xs' : 'text-stone-600'
+              }`}
+            >
+              <TabIcon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Teacher Poll Creator */}
@@ -196,12 +222,12 @@ export const VoiceTab: React.FC<VoiceTabProps> = ({
                           : 'border-stone-200 hover:border-stone-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-xs font-medium text-stone-900 mb-1.5">
-                        <span>
-                          {opt.label}
-                          {selected ? ' · Your vote' : ''}
+                      <div className="flex items-center justify-between text-xs font-medium text-stone-900 mb-1.5 gap-2">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          {selected && <CheckCircle2 className="w-3.5 h-3.5 text-[#1B4332] shrink-0" />}
+                          <span className="truncate">{opt.label}</span>
                         </span>
-                        <span className="tabular-nums font-semibold">
+                        <span className="tabular-nums font-semibold shrink-0">
                           {pct}% ({opt.votes})
                         </span>
                       </div>

@@ -15,6 +15,8 @@ import {
   BarChart2,
   GraduationCap,
   ThumbsUp,
+  SlidersHorizontal,
+  Play,
 } from 'lucide-react';
 import { LAB_SIMULATED_POSTS } from '../data/mockData';
 import type {
@@ -293,31 +295,48 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
     <div className="space-y-4">
       {/* ================= ALG LAB & CURRICULUM SANDBOX MODULES ================= */}
       {activeLabTab === 'AlgLab' && (
-        <div className="space-y-4">
-          {/* Curriculum Module Switcher (Pages 6 & 7) */}
+        <div className="space-y-3.5">
+          {/* Friendly Sandbox Orientation Strip */}
+          <div className="rounded-2xl bg-[#F6F0E3]/80 border border-[#C6A464]/35 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-stone-800">
+            <div className="w-8 h-8 rounded-xl bg-white text-[#1B4332] flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-[#C6A464]" />
+            </div>
+            <p className="leading-snug">
+              <strong className="text-[#1B4332]">Safe Classroom Sandbox:</strong> Experiment freely — nothing here changes live school records.
+            </p>
+          </div>
+
+          {/* Curriculum Module Switcher with Icons */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             {[
-              { id: 'AlgFeed' as const, label: 'Algorithm Lab' },
-              { id: 'ModerationSandbox' as const, label: 'AI Filter Lab' },
-              { id: 'KnowledgeBot' as const, label: 'School Bot' },
-              { id: 'DataAPI' as const, label: 'API & Data' },
-              { id: 'BetaCoding' as const, label: 'Beta Coding' },
-              { id: 'SocialClass' as const, label: 'Social Class' },
-              { id: 'BugBounty' as const, label: 'Stakeholders & Bugs' },
-            ].map((mod) => (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={() => setAlgModule(mod.id)}
-                className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  algModule === mod.id
-                    ? 'bg-[#1B4332] text-white'
-                    : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
-                }`}
-              >
-                {mod.label}
-              </button>
-            ))}
+              { id: 'AlgFeed' as const, label: 'Algorithm', icon: SlidersHorizontal },
+              { id: 'ModerationSandbox' as const, label: 'AI Filter', icon: ShieldCheck },
+              { id: 'KnowledgeBot' as const, label: 'School Bot', icon: BookOpen },
+              { id: 'DataAPI' as const, label: 'API & Data', icon: BarChart2 },
+              { id: 'BetaCoding' as const, label: 'Beta Code', icon: Code2 },
+              { id: 'SocialClass' as const, label: 'Social Class', icon: GraduationCap },
+              { id: 'BugBounty' as const, label: 'Ideas & Bugs', icon: Bug },
+            ].map((mod) => {
+              const ModIcon = mod.icon;
+              const active = algModule === mod.id;
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => setAlgModule(mod.id)}
+                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-[#1B4332] text-white shadow-2xs'
+                      : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <ModIcon
+                    className={`w-3.5 h-3.5 ${active ? 'text-[#D4B77E]' : 'text-[#1B4332]'}`}
+                  />
+                  <span>{mod.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {algModule === 'AlgFeed' && (
@@ -764,15 +783,19 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
           {algModule === 'SocialClass' && (
             <section className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-semibold text-stone-900">
-                    Nadeen Social Media Class
-                  </h2>
-                  <p className="text-xs text-stone-500">
-                    Bi-weekly lecture, AV presentation, workshop &amp; test using Nadeen Wolf
-                  </p>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-stone-900">
+                      Nadeen Social Media Class
+                    </h2>
+                    <p className="text-xs text-stone-500">
+                      Lecture, AV slides, workshop &amp; quiz · {Object.keys(quizAnswers).length}/8 answered
+                    </p>
+                  </div>
                 </div>
-                <GraduationCap className="w-5 h-5 text-[#1B4332] shrink-0" />
               </div>
 
               {user.role === 'Student' && (user.yearNumber ?? 10) <= 5 && (
@@ -919,9 +942,10 @@ export const NadeenLabView: React.FC<NadeenLabViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setAvPreviewIdx(showingAv ? null : idx)}
-                              className="min-h-[34px] px-3 rounded-lg bg-[#EFECE5] text-[#1B4332] text-[11px] font-semibold"
+                              className="min-h-[34px] px-3 rounded-lg bg-[#EFECE5] text-[#1B4332] text-[11px] font-semibold flex items-center gap-1"
                             >
-                              {showingAv ? 'Hide AV Deck' : 'AV Animated Slides'}
+                              <Play className="w-3 h-3" />
+                              <span>{showingAv ? 'Hide AV Deck' : 'AV Slides'}</span>
                             </button>
                             <button
                               type="button"

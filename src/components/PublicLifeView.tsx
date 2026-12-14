@@ -11,6 +11,8 @@ import {
   Share2,
   Compass,
   Radio,
+  Bell,
+  LogIn,
 } from 'lucide-react';
 import { censorBadWords, NADEEN_ASSETS } from '../data/mockData';
 import type {
@@ -74,20 +76,26 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
             className="w-8 h-8 rounded-full object-cover shrink-0"
           />
           <div className="min-w-0">
-            <h1 className="text-base font-semibold text-[#1B4332] truncate">Nadeen Life</h1>
-            <p className="text-[11px] text-stone-500 truncate">Public Guest · Dilmunia, Bahrain</p>
+            <h1
+              className="text-base font-bold text-[#1B4332] truncate leading-tight"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Nadeen Life
+            </h1>
+            <p className="text-[11px] text-stone-500 truncate">Guest Explorer · Dilmunia Campus</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onExitToLogin}
-          className="min-h-[40px] px-3.5 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0 hover:bg-[#143325] transition-colors"
+          className="min-h-[38px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0 hover:bg-[#143325] transition-colors flex items-center gap-1.5"
         >
-          Sign In
+          <LogIn className="w-3.5 h-3.5" />
+          <span>Sign In</span>
         </button>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 pt-4 pb-6 space-y-5">
+      <main className="flex-1 overflow-y-auto px-4 pt-3.5 pb-6 space-y-4">
         {activePublicTab === 'Life' && (
           <>
             {/* Welcome Card */}
@@ -118,18 +126,22 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
                   <span className="font-semibold text-[#1B4332]">
                     Wonder, Observe, Learn, Flourish and Connect
                   </span>
-                  . Explore public campus updates below or message our Enrollment Team directly.
+                  .
                 </p>
                 <div className="pt-2 border-t border-stone-100 grid grid-cols-2 gap-3 text-xs text-stone-600">
                   <div className="flex items-start gap-2">
-                    <GraduationCap className="w-4 h-4 text-[#1B4332] shrink-0 mt-0.5" />
+                    <div className="w-7 h-7 rounded-lg bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+                      <GraduationCap className="w-4 h-4" />
+                    </div>
                     <div>
-                      <p className="font-semibold text-stone-900">Early Years – Year 11</p>
-                      <p>British &amp; International curriculum</p>
+                      <p className="font-semibold text-stone-900">EYFS – Year 11</p>
+                      <p>British curriculum</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
-                    <MapPin className="w-4 h-4 text-[#1B4332] shrink-0 mt-0.5" />
+                    <div className="w-7 h-7 rounded-lg bg-[#C6A464]/15 text-[#8C6D32] flex items-center justify-center shrink-0">
+                      <MapPin className="w-4 h-4" />
+                    </div>
                     <div>
                       <p className="font-semibold text-stone-900">Tuition &amp; Tours</p>
                       <p>From BHD 1,450 / term</p>
@@ -142,16 +154,51 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
                   className="w-full min-h-[44px] mt-1 rounded-xl bg-[#C6A464] hover:bg-[#b59353] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Ask Admissions &amp; Enrollment</span>
+                  <span>Ask Admissions &amp; Book a Tour</span>
                 </button>
               </div>
             </section>
 
+            {/* Quick Guest Actions */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setActivePublicTab('Enrollment')}
+                className="bg-white rounded-2xl border border-stone-200/80 p-3 flex flex-col items-center text-center gap-1.5 hover:border-[#1B4332]"
+              >
+                <span className="w-8 h-8 rounded-xl bg-[#C6A464]/15 text-[#8C6D32] flex items-center justify-center">
+                  <MessageCircle className="w-4 h-4" />
+                </span>
+                <span className="text-[11px] font-semibold text-stone-900">Admissions</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePublicTab('Locked')}
+                className="bg-white rounded-2xl border border-stone-200/80 p-3 flex flex-col items-center text-center gap-1.5 hover:border-[#1B4332]"
+              >
+                <span className="w-8 h-8 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center">
+                  <Lock className="w-4 h-4" />
+                </span>
+                <span className="text-[11px] font-semibold text-stone-900">Parent Portal</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExitToLogin}
+                className="bg-white rounded-2xl border border-stone-200/80 p-3 flex flex-col items-center text-center gap-1.5 hover:border-[#1B4332]"
+              >
+                <span className="w-8 h-8 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center">
+                  <LogIn className="w-4 h-4" />
+                </span>
+                <span className="text-[11px] font-semibold text-stone-900">Switch Role</span>
+              </button>
+            </div>
+
             {/* Public Meta-Replicated Circle Highlights */}
             {publicCircles.length > 0 && (
               <section className="space-y-2.5">
-                <h3 className="text-sm font-semibold text-stone-900 px-1">
-                  School Announcements
+                <h3 className="text-sm font-semibold text-stone-900 px-1 flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-[#1B4332]" />
+                  <span>School Announcements</span>
                 </h3>
                 {publicCircles.map((item) => (
                   <article
@@ -171,8 +218,9 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
             {/* Public Meta-Replicated Bear & Now Highlights */}
             {(publicBears.length > 0 || publicStreams.length > 0) && (
               <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-stone-900 px-1">
-                  Nadeen Bear &amp; Live Events
+                <h3 className="text-sm font-semibold text-stone-900 px-1 flex items-center gap-1.5">
+                  <Compass className="w-4 h-4 text-[#1B4332]" />
+                  <span>Nadeen Bear &amp; Live Events</span>
                 </h3>
                 {publicStreams.map((stream) => (
                   <article
@@ -222,8 +270,9 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
 
             {/* Public Flagged Pack Highlights */}
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-stone-900 px-1">
-                Campus Life Highlights (Public Feed)
+              <h3 className="text-sm font-semibold text-stone-900 px-1 flex items-center gap-1.5">
+                <Globe className="w-4 h-4 text-[#1B4332]" />
+                <span>Campus Life Highlights</span>
               </h3>
               {publicPosts.map((post) => (
                 <article
@@ -274,7 +323,7 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
         )}
 
         {activePublicTab === 'Enrollment' && (
-          <section className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden flex flex-col min-h-[520px]">
+          <section className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden flex flex-col min-h-[540px]">
             <div className="p-4 border-b border-stone-100 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <button
@@ -290,7 +339,7 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
                     Admissions &amp; Enrollment Team
                   </h2>
                   <p className="text-xs text-stone-500">
-                    Nadeen One · Public Inquiry Channel
+                    Ask about tours, tuition, or student places
                   </p>
                 </div>
               </div>
@@ -326,7 +375,7 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Ask about tuition, tours, or enrollment..."
-                  className="flex-1 min-h-[44px] px-3.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-[#1B4332]"
+                  className="flex-1 min-h-[44px] px-3.5 text-sm border border-stone-200 rounded-xl focus:border-[#1B4332]"
                 />
                 <button
                   type="submit"
@@ -342,7 +391,7 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
 
         {activePublicTab === 'Locked' && (
           <section className="bg-white rounded-2xl border border-stone-200/80 p-6 text-center space-y-4 mt-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center mx-auto">
               <Lock className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
@@ -357,9 +406,10 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
             <button
               type="button"
               onClick={onExitToLogin}
-              className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold hover:bg-[#143325] transition-colors"
+              className="w-full min-h-[46px] rounded-xl bg-[#1B4332] text-white text-sm font-semibold hover:bg-[#143325] transition-colors flex items-center justify-center gap-2"
             >
-              Sign In to Community Account
+              <LogIn className="w-4 h-4" />
+              <span>Sign In to Community Account</span>
             </button>
           </section>
         )}
@@ -374,30 +424,39 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
           <button
             type="button"
             onClick={() => setActivePublicTab('Life')}
-            className={`flex flex-col items-center justify-center text-[11px] font-medium ${
+            className={`relative flex flex-col items-center justify-center text-[11px] font-semibold ${
               activePublicTab === 'Life' ? 'text-[#1B4332]' : 'text-stone-500'
             }`}
           >
+            {activePublicTab === 'Life' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bg-[#1B4332]" />
+            )}
             <Globe className="w-5 h-5 mb-0.5" />
             <span>Nadeen Life</span>
           </button>
           <button
             type="button"
             onClick={() => setActivePublicTab('Enrollment')}
-            className={`flex flex-col items-center justify-center text-[11px] font-medium ${
+            className={`relative flex flex-col items-center justify-center text-[11px] font-semibold ${
               activePublicTab === 'Enrollment' ? 'text-[#1B4332]' : 'text-stone-500'
             }`}
           >
+            {activePublicTab === 'Enrollment' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bg-[#1B4332]" />
+            )}
             <MessageCircle className="w-5 h-5 mb-0.5" />
             <span>Admissions</span>
           </button>
           <button
             type="button"
             onClick={() => setActivePublicTab('Locked')}
-            className={`flex flex-col items-center justify-center text-[11px] font-medium ${
+            className={`relative flex flex-col items-center justify-center text-[11px] font-semibold ${
               activePublicTab === 'Locked' ? 'text-[#1B4332]' : 'text-stone-500'
             }`}
           >
+            {activePublicTab === 'Locked' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bg-[#1B4332]" />
+            )}
             <Lock className="w-5 h-5 mb-0.5" />
             <span>Community</span>
           </button>

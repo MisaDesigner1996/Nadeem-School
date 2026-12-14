@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   GraduationCap,
   SlidersHorizontal,
+  ChevronRight,
 } from 'lucide-react';
 import { NADEEN_ASSETS } from '../data/mockData';
 import type {
@@ -70,6 +71,14 @@ interface RoleHubProps {
   onSignOut: () => void;
 }
 
+interface ServiceTile {
+  id: MobileScreenId | 'LabAlg' | 'LabCoach' | 'LabPoll' | 'LabSocial';
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: 'forest' | 'gold' | 'rose' | 'teal';
+}
+
 export const AllAppsScreen: React.FC<RoleHubProps> = ({
   user,
   onNavigate,
@@ -81,164 +90,274 @@ export const AllAppsScreen: React.FC<RoleHubProps> = ({
   const isStudentAdmin = user.role === 'StudentAdmin';
   const isYoungStudent = user.role === 'Student' && (user.yearNumber ?? 10) <= 5;
 
-  const roleTiles: {
-    id: MobileScreenId | 'LabAlg' | 'LabCoach' | 'LabPoll' | 'LabSocial';
-    title: string;
-    subtitle: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }[] = [
+  const sections: { title: string; tiles: ServiceTile[] }[] = [
     {
-      id: 'HomeFeed',
-      title: isYoungStudent ? `Class ${user.classCode}` : 'The Pack',
-      subtitle: isYoungStudent ? 'Class feed' : 'Community feed',
-      icon: Newspaper,
+      title: 'Campus & Community',
+      tiles: [
+        {
+          id: 'HomeFeed',
+          title: isYoungStudent ? `Class ${user.classCode}` : 'The Pack',
+          subtitle: isYoungStudent ? 'Class feed' : 'Community feed',
+          icon: Newspaper,
+          tone: 'forest',
+        },
+        {
+          id: 'NadeenCircle',
+          title: 'Alerts (Circle)',
+          subtitle: 'School notices',
+          icon: Bell,
+          tone: 'gold',
+        },
+        {
+          id: 'NadeenJoin',
+          title: 'Clubs (Join)',
+          subtitle: 'After-school',
+          icon: Calendar,
+          tone: 'forest',
+        },
+        {
+          id: 'NadeenNow',
+          title: 'Live (Now)',
+          subtitle: 'Broadcasts',
+          icon: Radio,
+          tone: 'rose',
+        },
+        {
+          id: 'NadeenBear',
+          title: 'Nadeen Bear',
+          subtitle: 'World travel',
+          icon: Compass,
+          tone: 'gold',
+        },
+      ],
     },
-    { id: 'ChatList', title: 'Nadeen One', subtitle: 'Direct messaging', icon: MessageCircle },
-    ...(isParent || isTeacher
-      ? [
-          {
-            id: 'HowlGroups' as const,
-            title: 'Nadeen Howl',
-            subtitle: isTeacher ? 'Class groups' : 'Parent groups',
-            icon: Users,
-          },
-        ]
-      : []),
-    { id: 'VaultDen', title: 'Nadeen Den', subtitle: 'Documents', icon: FolderLock },
-    { id: 'PulsePolls', title: 'Nadeen Pulse', subtitle: 'School polls', icon: BarChart3 },
-    { id: 'NadeenNow', title: 'Nadeen Now', subtitle: 'Live streams', icon: Radio },
-    { id: 'NadeenJoin', title: 'Nadeen Join', subtitle: 'Clubs & sports', icon: Calendar },
-    { id: 'NadeenBear', title: 'Nadeen Bear', subtitle: 'World photos', icon: Compass },
-    { id: 'NadeenCircle', title: 'Nadeen Circle', subtitle: 'Announcements', icon: Bell },
     {
-      id: 'NadeenSign',
-      title: 'Nadeen Sign',
-      subtitle: isParent ? 'eSign forms' : 'Trip forms',
-      icon: PenTool,
+      title: 'Chat & Polls',
+      tiles: [
+        {
+          id: 'ChatList',
+          title: 'Messages',
+          subtitle: 'Direct 1:1 chat',
+          icon: MessageCircle,
+          tone: 'forest',
+        },
+        ...(isParent || isTeacher
+          ? [
+              {
+                id: 'HowlGroups' as const,
+                title: 'Class Groups',
+                subtitle: 'Nadeen Howl',
+                icon: Users,
+                tone: 'gold' as const,
+              },
+            ]
+          : []),
+        {
+          id: 'PulsePolls',
+          title: 'School Polls',
+          subtitle: 'Nadeen Pulse',
+          icon: BarChart3,
+          tone: 'teal',
+        },
+      ],
     },
-    ...(isTeacher
+    {
+      title: 'Pay, Forms & Documents',
+      tiles: [
+        {
+          id: 'VaultDen',
+          title: 'Docs (Den)',
+          subtitle: 'Reports & CPR',
+          icon: FolderLock,
+          tone: 'forest',
+        },
+        {
+          id: 'NadeenSign',
+          title: 'eSign Forms',
+          subtitle: isParent ? 'Sign trips' : 'Trip slips',
+          icon: PenTool,
+          tone: 'gold',
+        },
+        ...(!isTeacher
+          ? [
+              {
+                id: 'NadeenPay' as const,
+                title: 'Lunch Pay',
+                subtitle: 'Menu & QR pass',
+                icon: Utensils,
+                tone: 'teal' as const,
+              },
+              {
+                id: 'Nadinars' as const,
+                title: 'Nadinars',
+                subtitle: 'Buy & sell',
+                icon: Coins,
+                tone: 'gold' as const,
+              },
+            ]
+          : []),
+        ...(isParent
+          ? [
+              {
+                id: 'NadeenFees' as const,
+                title: 'School Fees',
+                subtitle: 'payGCC tuition',
+                icon: CreditCard,
+                tone: 'forest' as const,
+              },
+            ]
+          : []),
+      ],
+    },
+    ...(user.canUseLab
       ? [
           {
-            id: 'PupTracker' as const,
-            title: 'Pup Tracker',
-            subtitle: 'Excursion GPS',
-            icon: MapPin,
-          },
-          {
-            id: 'AdminReports' as const,
-            title: 'Reports',
-            subtitle: 'Analytics & pay',
-            icon: TrendingUp,
-          },
-        ]
-      : []),
-    ...(!isTeacher
-      ? [
-          { id: 'NadeenPay' as const, title: 'Nadeen Pay', subtitle: 'Lunch wallet', icon: Utensils },
-          { id: 'Nadinars' as const, title: 'Nadinars', subtitle: 'Buy & sell', icon: Coins },
-        ]
-      : []),
-    ...(isParent
-      ? [
-          {
-            id: 'NadeenFees' as const,
-            title: 'Nadeen Fees',
-            subtitle: 'Tuition & payGCC',
-            icon: CreditCard,
+            title: 'AI & Learning Lab',
+            tiles: [
+              {
+                id: 'LabAlg' as const,
+                title: 'Nadeen Lab',
+                subtitle: 'Feed & AI tools',
+                icon: SlidersHorizontal,
+                tone: 'forest' as const,
+              },
+              {
+                id: 'LabCoach' as const,
+                title: 'AI Coach',
+                subtitle: 'Tone & Arabic',
+                icon: Sparkles,
+                tone: 'gold' as const,
+              },
+              {
+                id: 'LabPoll' as const,
+                title: 'Poll Lab',
+                subtitle: 'Charts & bias',
+                icon: BarChart3,
+                tone: 'teal' as const,
+              },
+              {
+                id: 'LabSocial' as const,
+                title: 'Social Class',
+                subtitle: isYoungStudent ? 'Media safety' : '8-topic course',
+                icon: GraduationCap,
+                tone: 'forest' as const,
+              },
+            ],
           },
         ]
       : []),
     ...(isStudentAdmin || isTeacher
       ? [
           {
-            id: 'ModerationQueue' as const,
-            title: 'Mod Queue',
-            subtitle: 'Content review',
-            icon: ShieldAlert,
-          },
-        ]
-      : []),
-    ...(user.canUseLab
-      ? [
-          {
-            id: 'LabAlg' as const,
-            title: 'Nadeen Lab',
-            subtitle: 'Alg, AI & Coding',
-            icon: SlidersHorizontal,
-          },
-          {
-            id: 'LabCoach' as const,
-            title: 'AI Coach',
-            subtitle: 'Tone & AR',
-            icon: Sparkles,
-          },
-          {
-            id: 'LabPoll' as const,
-            title: 'Poll Sandbox',
-            subtitle: 'Bias & charts',
-            icon: BarChart3,
-          },
-          {
-            id: 'LabSocial' as const,
-            title: 'Social Class',
-            subtitle: isYoungStudent ? 'Media safety' : '8-topic course',
-            icon: GraduationCap,
+            title: 'Safety & Staff Tools',
+            tiles: [
+              {
+                id: 'ModerationQueue' as const,
+                title: 'Mod Queue',
+                subtitle: 'Review posts',
+                icon: ShieldAlert,
+                tone: 'rose' as const,
+              },
+              ...(isTeacher
+                ? [
+                    {
+                      id: 'PupTracker' as const,
+                      title: 'Pup Tracker',
+                      subtitle: 'Trip GPS map',
+                      icon: MapPin,
+                      tone: 'forest' as const,
+                    },
+                    {
+                      id: 'AdminReports' as const,
+                      title: 'Reports',
+                      subtitle: 'Meals & fees',
+                      icon: TrendingUp,
+                      tone: 'gold' as const,
+                    },
+                  ]
+                : []),
+            ],
           },
         ]
       : []),
   ];
 
+  const toneStyle = (tone: ServiceTile['tone']) => {
+    switch (tone) {
+      case 'gold':
+        return 'bg-[#F6F0E3] text-[#8C6D32]';
+      case 'rose':
+        return 'bg-red-50 text-red-600';
+      case 'teal':
+        return 'bg-teal-50 text-teal-700';
+      default:
+        return 'bg-[#1B4332]/10 text-[#1B4332]';
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-stone-900">Nadeen Wolf Services</h2>
-          <p className="text-xs text-stone-500">Quick access to school modules</p>
+          <h2 className="text-base font-semibold text-stone-900">All School Services</h2>
+          <p className="text-xs text-stone-500">Tap any tile to jump straight there</p>
         </div>
         <button
           type="button"
           onClick={onOpenLockAlert}
-          className="min-h-[36px] px-3 rounded-xl bg-[#EFECE5] text-[#1B4332] text-[11px] font-semibold whitespace-nowrap shrink-0"
+          className="min-h-[36px] px-3 rounded-xl bg-[#EFECE5] text-[#1B4332] text-[11px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1"
         >
-          Tier-1 Alert
+          <Bell className="w-3.5 h-3.5" />
+          <span>Alert Preview</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5">
-        {roleTiles.map((tile) => {
-          const Icon = tile.icon;
-          return (
-            <button
-              key={tile.id}
-              type="button"
-              onClick={() => {
-                if (tile.id === 'LabAlg') {
-                  onEnterLab('AlgLab', 'AlgFeed');
-                } else if (tile.id === 'LabCoach') {
-                  onEnterLab('AICoach');
-                } else if (tile.id === 'LabPoll') {
-                  onEnterLab('PollSandbox');
-                } else if (tile.id === 'LabSocial') {
-                  onEnterLab('AlgLab', 'SocialClass');
-                } else {
-                  onNavigate(tile.id);
-                }
-              }}
-              className="rounded-2xl p-3 text-left border bg-white border-stone-200/90 hover:border-[#1B4332] active:scale-[0.98] transition-all flex flex-col justify-between min-h-[100px]"
-            >
-              <div className="w-8 h-8 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center">
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="mt-2">
-                <p className="text-xs font-semibold text-stone-900 leading-tight truncate">
-                  {tile.title}
-                </p>
-                <p className="text-[10px] text-stone-500 truncate mt-0.5">{tile.subtitle}</p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      {sections.map((section) => (
+        <section key={section.title} className="space-y-2">
+          <h3 className="text-xs font-semibold text-stone-500 uppercase tracking-wider px-1">
+            {section.title}
+          </h3>
+          <div className="grid grid-cols-3 gap-2">
+            {section.tiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <button
+                  key={tile.id}
+                  type="button"
+                  onClick={() => {
+                    if (tile.id === 'LabAlg') {
+                      onEnterLab('AlgLab', 'AlgFeed');
+                    } else if (tile.id === 'LabCoach') {
+                      onEnterLab('AICoach');
+                    } else if (tile.id === 'LabPoll') {
+                      onEnterLab('PollSandbox');
+                    } else if (tile.id === 'LabSocial') {
+                      onEnterLab('AlgLab', 'SocialClass');
+                    } else {
+                      onNavigate(tile.id);
+                    }
+                  }}
+                  className="rounded-2xl p-3 text-left border bg-white border-stone-200/90 hover:border-[#1B4332] active:scale-[0.98] transition-all flex flex-col justify-between min-h-[96px]"
+                >
+                  <div
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center ${toneStyle(
+                      tile.tone
+                    )}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="mt-2">
+                    <p className="text-xs font-semibold text-stone-900 leading-tight truncate">
+                      {tile.title}
+                    </p>
+                    <p className="text-[10px] text-stone-500 truncate mt-0.5">{tile.subtitle}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };
@@ -269,7 +388,7 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
           src={NADEEN_ASSETS.wolfCrest}
           alt={user.name}
           referrerPolicy="no-referrer"
-          className="w-12 h-12 rounded-full object-cover shrink-0"
+          className="w-12 h-12 rounded-full object-cover ring-2 ring-[#C6A464]/30 shrink-0"
         />
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-stone-900 truncate">{user.name}</h2>
@@ -290,14 +409,17 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
           className="min-h-[36px] px-3 rounded-xl bg-[#EFECE5] text-xs font-semibold text-stone-800 flex items-center gap-1 shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back</span>
+          <span>Home</span>
         </button>
       </div>
 
       {/* Parent Multi-Child Switcher */}
       {isParent && myChildren.length > 0 && (
         <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5">
-          <h3 className="text-sm font-semibold text-stone-900">Enrolled Children</h3>
+          <h3 className="text-sm font-semibold text-stone-900 flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#1B4332]" />
+            <span>Switch Enrolled Child</span>
+          </h3>
           <div className="space-y-2">
             {myChildren.map((child) => {
               const active = child.id === activeChildId;
@@ -321,7 +443,10 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
                     </p>
                   </div>
                   {active && (
-                    <span className="text-[11px] font-semibold text-[#1B4332]">Active</span>
+                    <span className="text-[11px] font-semibold text-[#1B4332] flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Active
+                    </span>
                   )}
                 </button>
               );
@@ -334,9 +459,11 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
       <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100">
         <div className="px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Bell className="w-4 h-4 text-[#1B4332] shrink-0" />
+            <div className="w-8 h-8 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
             <div>
-              <p className="text-xs font-semibold text-stone-900">Tier-1 Safety Alerts</p>
+              <p className="text-xs font-semibold text-stone-900">Urgent School Alerts</p>
               <p className="text-[11px] text-stone-500">Lock-screen urgent school notices</p>
             </div>
           </div>
@@ -359,7 +486,9 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
 
         <div className="px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Languages className="w-4 h-4 text-[#1B4332] shrink-0" />
+            <div className="w-8 h-8 rounded-xl bg-[#F6F0E3] text-[#8C6D32] flex items-center justify-center shrink-0">
+              <Languages className="w-4 h-4" />
+            </div>
             <div>
               <p className="text-xs font-semibold text-stone-900">English &amp; Arabic</p>
               <p className="text-[11px] text-stone-500">Bilingual translation helper</p>
@@ -391,11 +520,11 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
             onClick={() => onEnterLab('AlgLab', 'AlgFeed')}
             className="w-full px-4 py-3.5 flex items-center justify-between text-xs font-semibold text-[#1B4332] hover:bg-stone-50"
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-[#C6A464]" />
               <span>Open Nadeen Lab &amp; Social Media Class</span>
             </span>
-            <span>→</span>
+            <ChevronRight className="w-4 h-4 text-stone-400" />
           </button>
         )}
         {isTeacher && (
@@ -404,11 +533,11 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
             onClick={() => onNavigate('AdminReports')}
             className="w-full px-4 py-3.5 flex items-center justify-between text-xs font-semibold text-stone-800 hover:bg-stone-50"
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2.5">
               <TrendingUp className="w-4 h-4 text-[#1B4332]" />
               <span>Platform &amp; Cafeteria Reports</span>
             </span>
-            <span>→</span>
+            <ChevronRight className="w-4 h-4 text-stone-400" />
           </button>
         )}
         <button
@@ -416,22 +545,22 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
           onClick={onOpenLockAlert}
           className="w-full px-4 py-3.5 flex items-center justify-between text-xs font-semibold text-stone-800 hover:bg-stone-50"
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2.5">
             <Bell className="w-4 h-4 text-[#1B4332]" />
             <span>Preview Lock-Screen Alert</span>
           </span>
-          <span>→</span>
+          <ChevronRight className="w-4 h-4 text-stone-400" />
         </button>
         <button
           type="button"
           onClick={() => setHelpSupportOpen(true)}
           className="w-full px-4 py-3.5 flex items-center justify-between text-xs font-semibold text-stone-800 hover:bg-stone-50"
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2.5">
             <HelpCircle className="w-4 h-4 text-[#1B4332]" />
             <span>Help &amp; Campus Support</span>
           </span>
-          <span>→</span>
+          <ChevronRight className="w-4 h-4 text-stone-400" />
         </button>
       </div>
 
@@ -441,7 +570,7 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
         className="w-full min-h-[46px] rounded-xl bg-[#1B4332] hover:bg-[#143325] text-white text-xs font-semibold flex items-center justify-center gap-2"
       >
         <LogOut className="w-4 h-4" />
-        <span>Sign Out</span>
+        <span>Switch Account / Sign Out</span>
       </button>
 
       {helpSupportOpen && (
@@ -530,9 +659,14 @@ export const AdminReportsScreen: React.FC<AdminReportsProps> = ({
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-stone-900">Administration &amp; Reports</h2>
-          <p className="text-xs text-stone-500">Live platform activity, meals &amp; fee overview</p>
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 text-[#1B4332] flex items-center justify-center shrink-0">
+            <TrendingUp className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-stone-900">Administration &amp; Reports</h2>
+            <p className="text-xs text-stone-500">Live platform activity, meals &amp; fees</p>
+          </div>
         </div>
         <button
           type="button"

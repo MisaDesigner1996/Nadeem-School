@@ -10,6 +10,17 @@ import {
   LayoutGrid,
   UserCircle2,
   ArrowLeft,
+  Utensils,
+  PenTool,
+  CreditCard,
+  Users,
+  Calendar,
+  Coins,
+  ShieldAlert,
+  MapPin,
+  Bell,
+  TrendingUp,
+  GraduationCap,
 } from 'lucide-react';
 import {
   INITIAL_ACTIVITIES,
@@ -896,11 +907,237 @@ export default function App() {
     />
   );
 
+  const isParent = user.role === 'Parent';
+  const isStudentAdmin = user.role === 'StudentAdmin';
+  const activeChild =
+    childrenList.find((c) => c.id === activeChildId) || childrenList[0];
+
+  const pendingSignCount = signForms.filter(
+    (f) => f.childId === activeChild.id && f.status === 'Pending Signature'
+  ).length;
+  const unpaidFeesCount = isParent
+    ? invoices.filter((i) => i.childId === activeChild.id && i.status === 'Unpaid').length
+    : 0;
+  const pendingVaultCount = pendingSignCount + unpaidFeesCount;
+  const pendingModCount =
+    isStudentAdmin || isTeacher
+      ? posts.filter(
+          (p) =>
+            p.moderationStatus === 'pending_student_admin' ||
+            p.moderationStatus === 'pending_social_admin'
+        ).length
+      : 0;
+
+  const quickActionItems: {
+    id: string;
+    label: string;
+    sub: string;
+    icon: React.ComponentType<{ className?: string }>;
+    tone: 'forest' | 'gold' | 'amber';
+    badge?: number;
+    onClick: () => void;
+  }[] = isParent
+    ? [
+        {
+          id: 'qa-pay',
+          label: 'Lunch Wallet',
+          sub: `BHD ${activeChild.lunchBalanceBhd.toFixed(2)}`,
+          icon: Utensils,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('NadeenPay'),
+        },
+        {
+          id: 'qa-sign',
+          label: 'Sign Forms',
+          sub: pendingSignCount > 0 ? `${pendingSignCount} pending` : 'All signed',
+          icon: PenTool,
+          tone: pendingSignCount > 0 ? 'amber' : 'forest',
+          badge: pendingSignCount,
+          onClick: () => navigateToMobileScreen('NadeenSign'),
+        },
+        {
+          id: 'qa-fees',
+          label: 'School Fees',
+          sub: unpaidFeesCount > 0 ? `${unpaidFeesCount} due` : 'Up to date',
+          icon: CreditCard,
+          tone: unpaidFeesCount > 0 ? 'amber' : 'gold',
+          badge: unpaidFeesCount,
+          onClick: () => navigateToMobileScreen('NadeenFees'),
+        },
+        {
+          id: 'qa-howl',
+          label: 'Parent Chat',
+          sub: 'Nadeen Howl',
+          icon: Users,
+          tone: 'gold',
+          onClick: () => navigateToMobileScreen('HowlGroups'),
+        },
+      ]
+    : isYoungStudent
+    ? [
+        {
+          id: 'qa-lunch',
+          label: 'Lunch Pass',
+          sub: `BHD ${activeChild.lunchBalanceBhd.toFixed(2)}`,
+          icon: Utensils,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('NadeenPay'),
+        },
+        {
+          id: 'qa-teacher',
+          label: 'Ask Teacher',
+          sub: 'Mrs. Lin',
+          icon: MessageCircle,
+          tone: 'gold',
+          onClick: () => navigateToMobileScreen('ChatList'),
+        },
+        {
+          id: 'qa-clubs',
+          label: 'My Clubs',
+          sub: 'After school',
+          icon: Calendar,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('NadeenJoin'),
+        },
+        {
+          id: 'qa-safety',
+          label: 'Safety Class',
+          sub: 'Learn & quiz',
+          icon: GraduationCap,
+          tone: 'gold',
+          onClick: () => {
+            setOverlayScreen('none');
+            setLabTab('AlgLab');
+            setLabAlgModule('SocialClass');
+            setInLabMode(true);
+          },
+        },
+      ]
+    : isTeacher
+    ? [
+        {
+          id: 'qa-mod',
+          label: 'Mod Queue',
+          sub: pendingModCount > 0 ? `${pendingModCount} waiting` : 'All clear',
+          icon: ShieldAlert,
+          tone: pendingModCount > 0 ? 'amber' : 'forest',
+          badge: pendingModCount,
+          onClick: () => navigateToMobileScreen('ModerationQueue'),
+        },
+        {
+          id: 'qa-pup',
+          label: 'Pup Tracker',
+          sub: 'Trip GPS map',
+          icon: MapPin,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('PupTracker'),
+        },
+        {
+          id: 'qa-circle',
+          label: 'School Alerts',
+          sub: 'Nadeen Circle',
+          icon: Bell,
+          tone: 'gold',
+          onClick: () => navigateToMobileScreen('NadeenCircle'),
+        },
+        {
+          id: 'qa-reports',
+          label: 'Reports',
+          sub: 'Meals & fees',
+          icon: TrendingUp,
+          tone: 'gold',
+          onClick: () => navigateToMobileScreen('AdminReports'),
+        },
+      ]
+    : isStudentAdmin
+    ? [
+        {
+          id: 'qa-mod',
+          label: 'Mod Queue',
+          sub: pendingModCount > 0 ? `${pendingModCount} to review` : 'All clear',
+          icon: ShieldAlert,
+          tone: pendingModCount > 0 ? 'amber' : 'forest',
+          badge: pendingModCount,
+          onClick: () => navigateToMobileScreen('ModerationQueue'),
+        },
+        {
+          id: 'qa-lunch',
+          label: 'Lunch Pass',
+          sub: `BHD ${activeChild.lunchBalanceBhd.toFixed(2)}`,
+          icon: Utensils,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('NadeenPay'),
+        },
+        {
+          id: 'qa-nadinars',
+          label: 'Nadinars',
+          sub: `${activeChild.nadinarsBalance} coins`,
+          icon: Coins,
+          tone: 'gold',
+          onClick: () => navigateToMobileScreen('Nadinars'),
+        },
+        {
+          id: 'qa-lab',
+          label: 'AI & Lab',
+          sub: 'Coach & tools',
+          icon: Sparkles,
+          tone: 'gold',
+          onClick: () => {
+            setOverlayScreen('none');
+            setLabTab('AlgLab');
+            setLabAlgModule('AlgFeed');
+            setInLabMode(true);
+          },
+        },
+      ]
+    : [
+        {
+          id: 'qa-lunch',
+          label: 'Lunch Pass',
+          sub: `BHD ${activeChild.lunchBalanceBhd.toFixed(2)}`,
+          icon: Utensils,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('NadeenPay'),
+        },
+        {
+          id: 'qa-nadinars',
+          label: 'Nadinars',
+          sub: `${activeChild.nadinarsBalance} coins`,
+          icon: Coins,
+          tone: 'gold',
+          onClick: () => navigateToMobileScreen('Nadinars'),
+        },
+        {
+          id: 'qa-clubs',
+          label: 'Clubs',
+          sub: 'Sign up',
+          icon: Calendar,
+          tone: 'forest',
+          onClick: () => navigateToMobileScreen('NadeenJoin'),
+        },
+        {
+          id: 'qa-lab',
+          label: 'AI & Lab',
+          sub: 'Coach & class',
+          icon: Sparkles,
+          tone: 'gold',
+          onClick: () => {
+            setOverlayScreen('none');
+            setLabTab('AlgLab');
+            setLabAlgModule('AlgFeed');
+            setInLabMode(true);
+          },
+        },
+      ];
+
+  const showQuickActions =
+    overlayScreen === 'none' && !inLabMode && standardTab === 'Feed' && feedSubSection === 'Pack';
+
   const headerTitle =
     overlayScreen === 'AllApps'
-      ? 'Services'
+      ? 'All Services'
       : overlayScreen === 'Profile'
-      ? 'My Profile'
+      ? 'My Account'
       : overlayScreen === 'AdminReports'
       ? 'Admin Reports'
       : inLabMode
@@ -910,10 +1147,12 @@ export default function App() {
         ? 'AI Coach'
         : labTab === 'PollSandbox'
         ? 'Poll Sandbox'
-        : 'Student Vault'
+        : 'Pay & Docs'
       : standardTab === 'Feed'
       ? feedSubSection === 'Pack'
-        ? 'The Pack'
+        ? isYoungStudent
+          ? `Class ${user.classCode}`
+          : 'The Pack'
         : feedSubSection === 'PupTracker'
         ? 'Pup Tracker'
         : feedSubSection === 'Moderation'
@@ -922,7 +1161,7 @@ export default function App() {
       : standardTab === 'Chat'
       ? chatFilter === 'Howl'
         ? 'Nadeen Howl'
-        : 'Nadeen One'
+        : 'Messages'
       : standardTab === 'Voice'
       ? 'Nadeen Pulse'
       : vaultSection === 'Den'
@@ -939,15 +1178,15 @@ export default function App() {
 
   return renderMobileFrame(
     <>
-      {/* Compact Sticky Mobile Top App Bar (54px) */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 px-3.5 h-[54px] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Compact Sticky Mobile Top App Bar (56px) */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 px-3.5 h-[56px] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           {showBackInHeader ? (
             <button
               type="button"
               onClick={() => setOverlayScreen('none')}
               aria-label="Back to app"
-              className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center hover:bg-stone-100 shrink-0"
+              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center hover:bg-stone-100 shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-stone-800" />
             </button>
@@ -956,7 +1195,7 @@ export default function App() {
               src={NADEEN_ASSETS.wolfCrest}
               alt="Nadeen Wolf"
               referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-full object-cover shrink-0"
+              className="w-8 h-8 rounded-full object-cover ring-1 ring-[#C6A464]/40 shrink-0"
             />
           )}
           <div className="min-w-0">
@@ -984,16 +1223,14 @@ export default function App() {
               role="switch"
               aria-checked={inLabMode}
               onClick={() => setInLabMode((v) => !v)}
-              className={`min-h-[34px] px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-2.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 inLabMode
-                  ? 'bg-[#1B4332] text-white'
-                  : 'bg-[#EFECE5] text-stone-800 hover:bg-[#e5e0d4]'
+                  ? 'bg-[#1B4332] text-white shadow-xs'
+                  : 'bg-[#F6F0E3] text-[#1B4332] hover:bg-[#ece2cd]'
               }`}
             >
-              <span>Lab</span>
-              <span
-                className={`w-2 h-2 rounded-full ${inLabMode ? 'bg-[#C6A464]' : 'bg-stone-400'}`}
-              />
+              <Sparkles className={`w-3.5 h-3.5 ${inLabMode ? 'text-[#D4B77E]' : 'text-[#C6A464]'}`} />
+              <span>{inLabMode ? 'Exit Lab' : 'Lab'}</span>
             </button>
           )}
 
@@ -1002,15 +1239,16 @@ export default function App() {
             onClick={() =>
               setOverlayScreen((curr) => (curr === 'AllApps' ? 'none' : 'AllApps'))
             }
-            aria-label="Open all Nadeen Wolf screens"
-            title="All Screens"
-            className={`min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center transition-colors ${
+            aria-label="Open all Nadeen Wolf services"
+            title="All Services"
+            className={`min-h-[38px] px-2.5 rounded-xl text-[11px] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
               overlayScreen === 'AllApps'
                 ? 'bg-[#1B4332] text-white'
                 : 'border border-stone-200 text-stone-700 hover:bg-stone-50'
             }`}
           >
-            <LayoutGrid className="w-4 h-4" />
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Menu</span>
           </button>
 
           <button
@@ -1019,7 +1257,7 @@ export default function App() {
               setOverlayScreen((curr) => (curr === 'Profile' ? 'none' : 'Profile'))
             }
             aria-label="My profile and account settings"
-            title="My Profile"
+            title="My Account"
             className={`min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center transition-colors ${
               overlayScreen === 'Profile'
                 ? 'bg-[#1B4332] text-white'
@@ -1091,6 +1329,49 @@ export default function App() {
           />
         ) : (
           <>
+            {showQuickActions && (
+              <section aria-label="Quick Actions" className="mb-3.5">
+                <div className="grid grid-cols-4 gap-2">
+                  {quickActionItems.map((qa) => {
+                    const QIcon = qa.icon;
+                    const iconWell =
+                      qa.tone === 'amber'
+                        ? 'bg-amber-50 text-amber-700'
+                        : qa.tone === 'gold'
+                        ? 'bg-[#F6F0E3] text-[#8C6D32]'
+                        : 'bg-[#1B4332]/10 text-[#1B4332]';
+                    return (
+                      <button
+                        key={qa.id}
+                        type="button"
+                        onClick={qa.onClick}
+                        className="relative bg-white rounded-2xl border border-stone-200/90 hover:border-[#1B4332] active:scale-[0.98] p-2.5 flex flex-col items-center text-center gap-1.5 shadow-2xs"
+                      >
+                        {qa.badge && qa.badge > 0 ? (
+                          <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                            {qa.badge}
+                          </span>
+                        ) : null}
+                        <span
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center ${iconWell}`}
+                        >
+                          <QIcon className="w-4 h-4" />
+                        </span>
+                        <div className="w-full min-w-0">
+                          <p className="text-[11px] font-semibold text-stone-900 truncate leading-tight">
+                            {qa.label}
+                          </p>
+                          <p className="text-[10px] text-stone-500 truncate mt-0.5 leading-tight">
+                            {qa.sub}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {standardTab === 'Feed' && (
               <FeedTab
                 user={user}
@@ -1177,10 +1458,10 @@ export default function App() {
         {inLabMode && user.canUseLab ? (
           <div className="grid grid-cols-4 h-16">
             {[
-              { id: 'AlgLab' as LabTab, label: 'Alg Lab', icon: SlidersHorizontal },
+              { id: 'AlgLab' as LabTab, label: 'Lab Home', icon: SlidersHorizontal },
               { id: 'AICoach' as LabTab, label: 'AI Coach', icon: Sparkles },
-              { id: 'PollSandbox' as LabTab, label: 'Poll Sandbox', icon: BarChart2 },
-              { id: 'Vault' as LabTab, label: 'Vault', icon: Shield },
+              { id: 'PollSandbox' as LabTab, label: 'Poll Lab', icon: BarChart2 },
+              { id: 'Vault' as LabTab, label: isTeacher ? 'Class Docs' : 'Pay & Docs', icon: Shield },
             ].map((item) => {
               const Icon = item.icon;
               const active = overlayScreen === 'none' && labTab === item.id;
@@ -1192,10 +1473,13 @@ export default function App() {
                     setOverlayScreen('none');
                     setLabTab(item.id);
                   }}
-                  className={`flex flex-col items-center justify-center text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`relative flex flex-col items-center justify-center text-[11px] font-semibold transition-colors whitespace-nowrap ${
                     active ? 'text-[#1B4332]' : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
+                  {active && (
+                    <span className="absolute top-0 w-8 h-0.5 rounded-full bg-[#1B4332]" />
+                  )}
                   <Icon className="w-5 h-5 mb-0.5" />
                   <span>{item.label}</span>
                 </button>
@@ -1207,20 +1491,22 @@ export default function App() {
             {[
               {
                 id: 'Feed' as StandardTab,
-                label: isYoungStudent ? 'Class Pack' : isTeacher ? 'Class Feed' : 'Feed',
+                label: 'Home',
                 icon: Newspaper,
+                badge: pendingModCount,
               },
               {
                 id: 'Chat' as StandardTab,
-                label: isTeacher ? 'Chat & Howl' : 'Chat',
+                label: 'Chat',
                 icon: MessageCircle,
                 badge: totalUnreadChats,
               },
-              { id: 'Voice' as StandardTab, label: 'Voice', icon: Mic },
+              { id: 'Voice' as StandardTab, label: 'Polls', icon: Mic },
               {
                 id: 'Vault' as StandardTab,
-                label: isTeacher ? 'Class Den' : 'Pay & Vault',
+                label: isTeacher ? 'Class Docs' : 'Pay & Docs',
                 icon: Shield,
+                badge: pendingVaultCount,
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -1233,10 +1519,13 @@ export default function App() {
                     setOverlayScreen('none');
                     setStandardTab(item.id);
                   }}
-                  className={`relative flex flex-col items-center justify-center text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`relative flex flex-col items-center justify-center text-[11px] font-semibold transition-colors whitespace-nowrap ${
                     active ? 'text-[#1B4332]' : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
+                  {active && (
+                    <span className="absolute top-0 w-8 h-0.5 rounded-full bg-[#1B4332]" />
+                  )}
                   <div className="relative">
                     <Icon className="w-5 h-5 mb-0.5" />
                     {item.badge && item.badge > 0 ? (
