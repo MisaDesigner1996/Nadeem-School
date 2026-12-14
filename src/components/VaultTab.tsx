@@ -20,7 +20,7 @@ import {
   SlidersHorizontal,
   FolderLock,
 } from 'lucide-react';
-import { censorBadWords, LUNCH_MENU, NADEEN_ASSETS } from '../data/mockData';
+import { censorBadWords, LUNCH_MENU } from '../data/mockData';
 import type {
   ChildProfile,
   DenDocument,
@@ -1817,12 +1817,6 @@ export const VaultTab: React.FC<VaultTabProps> = ({
               >
                 <X className="w-4 h-4" />
               </button>
-              <img
-                src={NADEEN_ASSETS.wolfCrest}
-                alt="Nadeen Wolf"
-                referrerPolicy="no-referrer"
-                className="w-7 h-7 rounded-full object-cover"
-              />
               <span className="text-sm font-semibold truncate">Nadeen Wolf - Fee Payment</span>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-teal-500 text-white text-xs font-bold shrink-0">

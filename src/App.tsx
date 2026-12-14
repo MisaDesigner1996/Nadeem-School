@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   BarChart2,
-  LayoutGrid,
+  Menu,
   UserCircle2,
   ArrowLeft,
   Utensils,
@@ -1191,12 +1191,15 @@ export default function App() {
               <ArrowLeft className="w-4 h-4 text-stone-800" />
             </button>
           ) : (
-            <img
-              src={NADEEN_ASSETS.wolfCrest}
-              alt="Nadeen Wolf"
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-full object-cover ring-1 ring-[#C6A464]/40 shrink-0"
-            />
+            <button
+              type="button"
+              onClick={() => setOverlayScreen('AllApps')}
+              aria-label="Open menu and all Nadeen Wolf services"
+              title="Menu"
+              className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center transition-colors shrink-0 border border-stone-200 text-stone-700 hover:bg-stone-50"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
           )}
           <div className="min-w-0">
             <h1
@@ -1233,23 +1236,6 @@ export default function App() {
               <span>{inLabMode ? 'Exit Lab' : 'Lab'}</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() =>
-              setOverlayScreen((curr) => (curr === 'AllApps' ? 'none' : 'AllApps'))
-            }
-            aria-label="Open all Nadeen Wolf services"
-            title="All Services"
-            className={`min-h-[38px] px-2.5 rounded-xl text-[11px] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
-              overlayScreen === 'AllApps'
-                ? 'bg-[#1B4332] text-white'
-                : 'border border-stone-200 text-stone-700 hover:bg-stone-50'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>Menu</span>
-          </button>
 
           <button
             type="button"

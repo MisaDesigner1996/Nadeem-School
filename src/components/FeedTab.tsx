@@ -163,6 +163,18 @@ export const FeedTab: React.FC<FeedTabProps> = ({
   // Circle state
   const [showArabicMap, setShowArabicMap] = useState<Record<string, boolean>>({});
   const [circleFormOpen, setCircleFormOpen] = useState(false);
+  const [circleGroupFormOpen, setCircleGroupFormOpen] = useState(false);
+  const [circleGroups, setCircleGroups] = useState<
+    { id: string; name: string; subset: string; membersCount: number }[]
+  >([
+    { id: 'cg-all', name: 'Whole Community', subset: 'All Parents, Students & Staff', membersCount: 640 },
+    { id: 'cg-y5', name: 'Year 5 Parents', subset: 'Year 5A & 5B Guardians', membersCount: 48 },
+    { id: 'cg-sec', name: 'Secondary Teachers', subset: 'Years 7–11 Faculty', membersCount: 34 },
+    { id: 'cg-guard', name: 'Crossing Guards', subset: 'Campus Gate & Bus Safety', membersCount: 12 },
+    { id: 'cg-fin', name: 'Finance Team', subset: 'Bursar & Billing Office', membersCount: 8 },
+  ]);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupSubset, setNewGroupSubset] = useState('Teachers & Support Staff');
   const [circleTitle, setCircleTitle] = useState('');
   const [circleBody, setCircleBody] = useState('');
   const [circleTarget, setCircleTarget] = useState('Whole Community');
@@ -229,6 +241,8 @@ export const FeedTab: React.FC<FeedTabProps> = ({
   // Pup Tracker state
   const [selectedPupId, setSelectedPupId] = useState<string>(pupStudents[5]?.id || pupStudents[0]?.id);
   const [pupViewMode, setPupViewMode] = useState<'Map' | 'List'>('Map');
+  const [wristbandCheckOpen, setWristbandCheckOpen] = useState(false);
+  const [bandPingedIds, setBandPingedIds] = useState<Record<string, boolean>>({});
 
   const isYoungStudent = user.role === 'Student' && (user.yearNumber ?? 10) <= 5;
   const isTeacher = user.role === 'Teacher';
@@ -716,12 +730,14 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   {/* Post Header */}
                   <div className="p-4 pb-3 flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <img
-                        src={NADEEN_ASSETS.wolfCrest}
-                        alt={post.authorName}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-full object-cover shrink-0"
-                      />
+                      <div className="w-10 h-10 rounded-full bg-[#1B4332]/10 text-[#1B4332] text-xs font-bold flex items-center justify-center shrink-0">
+                        {post.authorName
+                          .split(' ')
+                          .map((part) => part[0])
+                          .slice(0, 2)
+                          .join('')
+                          .toUpperCase()}
+                      </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-stone-900 truncate">
                           {post.authorName}
@@ -990,16 +1006,129 @@ export const FeedTab: React.FC<FeedTabProps> = ({
               </div>
             </div>
             {isTeacher && (
-              <button
-                type="button"
-                onClick={() => setCircleFormOpen((v) => !v)}
-                className="min-h-[40px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Notice</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCircleGroupFormOpen((v) => !v);
+                    setCircleFormOpen(false);
+                  }}
+                  className="min-h-[40px] px-2.5 rounded-xl bg-[#EFECE5] text-[#1B4332] text-xs font-semibold whitespace-nowrap flex items-center gap-1"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>+ Group</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCircleFormOpen((v) => !v);
+                    setCircleGroupFormOpen(false);
+                  }}
+                  className="min-h-[40px] px-3 rounded-xl bg-[#1B4332] text-white text-xs font-semibold whitespace-nowrap flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Notice</span>
+                </button>
+              </div>
             )}
           </div>
+
+          {circleGroupFormOpen && isTeacher && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newGroupName.trim()) return;
+                const cleanName = newGroupName.trim();
+                const exists = circleGroups.some(
+                  (g) => g.name.toLowerCase() === cleanName.toLowerCase()
+                );
+                if (!exists) {
+                  setCircleGroups((prev) => [
+                    ...prev,
+                    {
+                      id: `cg-${Date.now()}`,
+                      name: cleanName,
+                      subset: newGroupSubset,
+                      membersCount: 18,
+                    },
+                  ]);
+                }
+                setCircleTarget(cleanName);
+                setNewGroupName('');
+                setCircleGroupFormOpen(false);
+                setCircleFormOpen(true);
+                showActionFeedback(
+                  `Created target group "${cleanName}". Ready to compose announcement.`
+                );
+              }}
+              className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-stone-900">
+                  Create Circle Notification Group
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setCircleGroupFormOpen(false)}
+                  className="text-stone-400 hover:text-stone-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder="Group name (e.g. Primary Bus Monitors)"
+                className="w-full min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl"
+              />
+              <select
+                value={newGroupSubset}
+                onChange={(e) => setNewGroupSubset(e.target.value)}
+                className="w-full min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl bg-white"
+              >
+                <option>Teachers &amp; Support Staff</option>
+                <option>Primary Parents (Years 1–6)</option>
+                <option>Secondary Parents (Years 7–11)</option>
+                <option>Crossing Guards &amp; Campus Security</option>
+                <option>Finance &amp; Administration Team</option>
+              </select>
+              <button
+                type="submit"
+                className="w-full min-h-[40px] rounded-xl bg-[#1B4332] text-white text-xs font-semibold"
+              >
+                Save Target Group &amp; Send Notice
+              </button>
+            </form>
+          )}
+
+          {isTeacher && (
+            <div className="bg-white rounded-2xl border border-stone-200/80 p-3 space-y-1.5">
+              <p className="text-[11px] font-semibold text-stone-500">
+                Active Notification Target Groups ({circleGroups.length})
+              </p>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {circleGroups.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      setCircleTarget(g.name);
+                      setCircleFormOpen(true);
+                      setCircleGroupFormOpen(false);
+                    }}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                      circleTarget === g.name && circleFormOpen
+                        ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                        : 'bg-[#FAF9F6] text-stone-700 border-stone-200 hover:border-[#1B4332]/40'
+                    }`}
+                  >
+                    {g.name} ({g.membersCount})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {circleFormOpen && isTeacher && (
             <form
@@ -1035,11 +1164,11 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   onChange={(e) => setCircleTarget(e.target.value)}
                   className="min-h-[40px] px-3 text-xs border border-stone-200 rounded-xl bg-white"
                 >
-                  <option>Whole Community</option>
-                  <option>Year 5 Parents</option>
-                  <option>Secondary Teachers</option>
-                  <option>Crossing Guards</option>
-                  <option>Finance Team</option>
+                  {circleGroups.map((g) => (
+                    <option key={g.id} value={g.name}>
+                      {g.name}
+                    </option>
+                  ))}
                 </select>
                 <label className="flex items-center gap-2 text-xs text-stone-700">
                   <input
@@ -1754,27 +1883,97 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       {/* ================= NADEEN PUP TRACKER (TEACHERS — PAGE 3) ================= */}
       {subSection === 'PupTracker' && isTeacher && (
         <section className="space-y-3">
-          <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-stone-900">Nadeen Pup Tracker</h2>
-              <p className="text-xs text-stone-500">
-                Live Group Map · Year 5B Excursion Wristbands
-              </p>
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-stone-900">Nadeen Pup Tracker</h2>
+                <p className="text-xs text-stone-500">
+                  Live Group Map · Year 5B Excursion Wristbands
+                </p>
+              </div>
+              <div className="flex items-center gap-1 p-1 bg-[#EFECE5] rounded-xl">
+                {(['Map', 'List'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setPupViewMode(mode)}
+                    className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold ${
+                      pupViewMode === mode ? 'bg-white text-[#1B4332] shadow-xs' : 'text-stone-600'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-1 p-1 bg-[#EFECE5] rounded-xl">
-              {(['Map', 'List'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setPupViewMode(mode)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold ${
-                    pupViewMode === mode ? 'bg-white text-[#1B4332] shadow-xs' : 'text-stone-600'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+
+            {/* GPS Wristband Hardware Link Strip */}
+            <div className="rounded-xl bg-[#FAF9F6] border border-stone-200/80 p-2.5 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#1B4332]/10 flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
+                    <rect x="7" y="2" width="10" height="4" rx="1.5" fill="#2D6A4F" />
+                    <rect x="6" y="6" width="12" height="12" rx="4" fill="#1B4332" />
+                    <rect x="7" y="18" width="10" height="4" rx="1.5" fill="#2D6A4F" />
+                    <circle cx="12" cy="12" r="2" fill="#D4B77E" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-stone-900 truncate">
+                    {pupStudents.length}/{pupStudents.length} GPS Wristbands Linked
+                  </p>
+                  <p className="text-[11px] text-stone-500 truncate">
+                    Forest-green excursion bands · Live geofence active
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWristbandCheckOpen((v) => !v)}
+                className="min-h-[34px] px-2.5 rounded-lg bg-[#EFECE5] text-[#1B4332] text-[11px] font-semibold shrink-0 hover:bg-[#e5e0d4]"
+              >
+                {wristbandCheckOpen ? 'Hide Bands' : 'Wristbands'}
+              </button>
             </div>
+
+            {wristbandCheckOpen && (
+              <div className="rounded-xl border border-[#1B4332]/20 bg-[#F6F0E3]/60 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-[#1B4332]">
+                    Excursion Wristband Roll Call
+                  </p>
+                  <span className="text-[11px] text-stone-600">Tap to test band buzz</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {pupStudents.map((st) => {
+                    const pinged = !!bandPingedIds[st.id];
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPupId(st.id);
+                          setBandPingedIds((prev) => ({ ...prev, [st.id]: true }));
+                          showActionFeedback(
+                            `Pinged ${st.wristbandId} (${st.name}) — LED & haptic verified.`
+                          );
+                        }}
+                        className={`p-2 rounded-lg border text-left text-[11px] transition-colors ${
+                          pinged
+                            ? 'bg-white border-[#1B4332] text-[#1B4332]'
+                            : 'bg-white/90 border-stone-200 text-stone-700 hover:border-[#1B4332]/40'
+                        }`}
+                      >
+                        <p className="font-semibold truncate">{st.name}</p>
+                        <p className="font-mono text-[10px] text-stone-500">
+                          {st.wristbandId} · {pinged ? 'Verified ✓' : `${st.batteryPercent}%`}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {pupViewMode === 'Map' ? (

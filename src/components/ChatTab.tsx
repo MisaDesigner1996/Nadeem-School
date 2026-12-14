@@ -13,8 +13,9 @@ import {
   Building2,
   Trophy,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
-import { censorBadWords, NADEEN_ASSETS } from '../data/mockData';
+import { censorBadWords } from '../data/mockData';
 import type { ChatThread, SessionUser } from '../types/nadeen';
 
 export type ChatFilterId = 'All' | 'Howl' | 'Teachers' | 'Admin' | 'Clubs';
@@ -62,6 +63,22 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   );
   const [newChatCategory, setNewChatCategory] = useState<ChatThread['category']>('Teachers');
   const [newChatText, setNewChatText] = useState('');
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachTip, setCoachTip] = useState<{
+    tonePct: number;
+    privacyPct: number;
+    tip: string;
+    revisedDraft: string;
+    translation: string;
+  } | null>(null);
+  const [newChatCoachLoading, setNewChatCoachLoading] = useState(false);
+  const [newChatCoachTip, setNewChatCoachTip] = useState<{
+    tonePct: number;
+    privacyPct: number;
+    tip: string;
+    revisedDraft: string;
+    translation: string;
+  } | null>(null);
 
   // Enforce authentic role-specific messaging visibility
   const availableThreads = threads.filter((t) => {
@@ -84,6 +101,73 @@ export const ChatTab: React.FC<ChatTabProps> = ({
     setActiveThreadId(id);
     onMarkThreadRead(id);
     setCensorNotice('');
+    setCoachTip(null);
+  };
+
+  const analyzeChatDraft = async (text: string) => {
+    const trimmed = text.trim();
+    const buildFallback = () => {
+      const hasPrivateInfo =
+        /\b\d{4}[-\s]?\d{4}\b/.test(trimmed) || /\S+@\S+\.\S+/.test(trimmed);
+      const { replacedCount } = censorBadWords(trimmed);
+      const tonePct = replacedCount > 0 ? 58 : 95;
+      const privacyPct = hasPrivateInfo ? 60 : 100;
+      const tip = hasPrivateInfo
+        ? 'Avoid sharing personal phone numbers or email addresses directly in chat.'
+        : replacedCount > 0
+        ? 'Try rephrasing gently with respectful, constructive school language.'
+        : 'Respectful, clear message ready for school communication.';
+      const revisedDraft =
+        replacedCount > 0 ? censorBadWords(trimmed).censored : trimmed;
+      return {
+        tonePct,
+        privacyPct,
+        tip,
+        revisedDraft,
+        translation: '',
+      };
+    };
+
+    try {
+      const res = await fetch('/api/ai/coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: trimmed, targetLanguage: 'Arabic' }),
+      });
+      if (!res.ok) return buildFallback();
+      const data = await res.json();
+      return {
+        tonePct: Number.isFinite(data.respectfulTonePercent) ? data.respectfulTonePercent : 95,
+        privacyPct: Number.isFinite(data.privacyCheckPercent) ? data.privacyCheckPercent : 100,
+        tip: data.constructiveTip || 'Clear and respectful message for the school community.',
+        revisedDraft: data.revisedDraft || '',
+        translation: data.translation || '',
+      };
+    } catch {
+      return buildFallback();
+    }
+  };
+
+  const handleCoachThreadDraft = async () => {
+    if (!draft.trim() || coachLoading) return;
+    setCoachLoading(true);
+    try {
+      const result = await analyzeChatDraft(draft);
+      setCoachTip(result);
+    } finally {
+      setCoachLoading(false);
+    }
+  };
+
+  const handleCoachNewChatDraft = async () => {
+    if (!newChatText.trim() || newChatCoachLoading) return;
+    setNewChatCoachLoading(true);
+    try {
+      const result = await analyzeChatDraft(newChatText);
+      setNewChatCoachTip(result);
+    } finally {
+      setNewChatCoachLoading(false);
+    }
   };
 
   const handleTranslateLastMessages = async (thread: ChatThread) => {
@@ -124,6 +208,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
     }
     onSendMessage(activeThread.id, censored);
     setDraft('');
+    setCoachTip(null);
   };
 
   if (activeThread) {
@@ -133,7 +218,10 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => setActiveThreadId(null)}
+              onClick={() => {
+                setActiveThreadId(null);
+                setCoachTip(null);
+              }}
               aria-label="Back to chats"
               className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center hover:bg-stone-100 shrink-0"
             >
@@ -239,14 +327,74 @@ export const ChatTab: React.FC<ChatTabProps> = ({
 
         <form onSubmit={handleSend} className="p-3 border-t border-stone-200 bg-white space-y-2">
           {censorNotice && <p className="text-xs text-amber-700 font-medium">{censorNotice}</p>}
-          <div className="flex items-center gap-2">
+          {coachTip && (
+            <div className="rounded-xl bg-[#F6F0E3] border border-[#C6A464]/40 p-2.5 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2 font-semibold text-[#1B4332]">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C6A464] shrink-0" />
+                  <span>
+                    Tone {coachTip.tonePct}% · Privacy {coachTip.privacyPct}%
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCoachTip(null)}
+                  aria-label="Dismiss AI Coach feedback"
+                  className="text-stone-500 hover:text-stone-800 p-0.5"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-stone-700 leading-snug">{coachTip.tip}</p>
+              {coachTip.revisedDraft && coachTip.revisedDraft.trim() !== draft.trim() && (
+                <div className="pt-1 border-t border-[#C6A464]/25 flex items-center justify-between gap-2">
+                  <p className="text-stone-800 italic flex-1 line-clamp-2">
+                    &ldquo;{coachTip.revisedDraft}&rdquo;
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setDraft(coachTip.revisedDraft)}
+                    className="px-2 py-1 rounded-md bg-white text-[#1B4332] font-semibold shrink-0 border border-[#C6A464]/30 hover:bg-[#FAF9F6]"
+                  >
+                    Use Polished
+                  </button>
+                </div>
+              )}
+              {coachTip.translation && (
+                <div className="pt-1 border-t border-[#C6A464]/25 flex items-center justify-between gap-2">
+                  <p dir="rtl" className="text-[#1B4332] text-right flex-1">
+                    {coachTip.translation}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setDraft(coachTip.translation)}
+                    className="px-2 py-1 rounded-md bg-white text-[#1B4332] font-semibold shrink-0 border border-[#C6A464]/30 hover:bg-[#FAF9F6]"
+                  >
+                    Use AR
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Write a message..."
-              className="flex-1 min-h-[44px] px-3.5 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-[#1B4332]"
+              className="flex-1 min-w-0 min-h-[44px] px-3 text-sm border border-stone-200 rounded-xl focus:outline-none focus:border-[#1B4332]"
             />
+            <button
+              type="button"
+              onClick={handleCoachThreadDraft}
+              disabled={!draft.trim() || coachLoading}
+              aria-label="Check tone and translate with AI Coach"
+              title="AI Tone Coach & Arabic Draft"
+              className="min-h-[44px] px-2.5 rounded-xl bg-[#EFECE5] text-[#1B4332] text-xs font-semibold flex items-center gap-1 hover:bg-[#e5e0d4] disabled:opacity-45 shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#C6A464]" />
+              <span>{coachLoading ? '...' : 'Coach'}</span>
+            </button>
             <button
               type="submit"
               aria-label="Send message"
@@ -257,7 +405,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           </div>
           <p className="text-[11px] text-stone-400 flex items-center gap-1">
             <ShieldCheck className="w-3 h-3 text-[#1B4332]" />
-            <span>Nadeen School verified messaging</span>
+            <span>Nadeen School verified messaging · AI Tone Coach ready</span>
           </p>
         </form>
       </div>
@@ -338,6 +486,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             const { censored } = censorBadWords(newChatText.trim());
             const createdId = onCreateThread(newChatRecipient, newChatCategory, censored);
             setNewChatText('');
+            setNewChatCoachTip(null);
             setNewChatOpen(false);
             setActiveThreadId(createdId);
           }}
@@ -347,7 +496,10 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             <h3 className="text-sm font-semibold text-stone-900">Start Nadeen One 1:1 Chat</h3>
             <button
               type="button"
-              onClick={() => setNewChatOpen(false)}
+              onClick={() => {
+                setNewChatOpen(false);
+                setNewChatCoachTip(null);
+              }}
               className="text-stone-400 hover:text-stone-700"
             >
               <X className="w-4 h-4" />
@@ -383,17 +535,76 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               )}
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          {newChatCoachTip && (
+            <div className="rounded-xl bg-[#F6F0E3] border border-[#C6A464]/40 p-2.5 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2 font-semibold text-[#1B4332]">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C6A464] shrink-0" />
+                  <span>
+                    Tone {newChatCoachTip.tonePct}% · Privacy {newChatCoachTip.privacyPct}%
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setNewChatCoachTip(null)}
+                  className="text-stone-500 hover:text-stone-800"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-stone-700 leading-snug">{newChatCoachTip.tip}</p>
+              {newChatCoachTip.revisedDraft &&
+                newChatCoachTip.revisedDraft.trim() !== newChatText.trim() && (
+                  <div className="pt-1 border-t border-[#C6A464]/25 flex items-center justify-between gap-2">
+                    <p className="text-stone-800 italic flex-1 line-clamp-2">
+                      &ldquo;{newChatCoachTip.revisedDraft}&rdquo;
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setNewChatText(newChatCoachTip.revisedDraft)}
+                      className="px-2 py-1 rounded-md bg-white text-[#1B4332] font-semibold shrink-0 border border-[#C6A464]/30"
+                    >
+                      Use Polished
+                    </button>
+                  </div>
+                )}
+              {newChatCoachTip.translation && (
+                <div className="pt-1 border-t border-[#C6A464]/25 flex items-center justify-between gap-2">
+                  <p dir="rtl" className="text-[#1B4332] text-right flex-1">
+                    {newChatCoachTip.translation}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setNewChatText(newChatCoachTip.translation)}
+                    className="px-2 py-1 rounded-md bg-white text-[#1B4332] font-semibold shrink-0 border border-[#C6A464]/30"
+                  >
+                    Use AR
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={newChatText}
               onChange={(e) => setNewChatText(e.target.value)}
               placeholder="Write your message..."
-              className="flex-1 min-h-[42px] px-3 text-xs border border-stone-200 rounded-xl"
+              className="flex-1 min-w-0 min-h-[42px] px-3 text-xs border border-stone-200 rounded-xl"
             />
             <button
+              type="button"
+              onClick={handleCoachNewChatDraft}
+              disabled={!newChatText.trim() || newChatCoachLoading}
+              aria-label="Check tone and translate with AI Coach"
+              className="min-h-[42px] px-2.5 rounded-xl bg-[#EFECE5] text-[#1B4332] text-xs font-semibold flex items-center gap-1 hover:bg-[#e5e0d4] disabled:opacity-45 shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#C6A464]" />
+              <span>{newChatCoachLoading ? '...' : 'Coach'}</span>
+            </button>
+            <button
               type="submit"
-              className="min-h-[42px] px-4 rounded-xl bg-[#1B4332] text-white text-xs font-semibold shrink-0"
+              className="min-h-[42px] px-3.5 rounded-xl bg-[#1B4332] text-white text-xs font-semibold shrink-0"
             >
               Send
             </button>
@@ -413,13 +624,12 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               <div className="w-11 h-11 rounded-full bg-[#1B4332]/10 overflow-hidden flex items-center justify-center shrink-0">
                 {thread.category === 'Howl' ? (
                   <Users className="w-5 h-5 text-[#1B4332]" />
+                ) : thread.category === 'Teachers' ? (
+                  <GraduationCap className="w-5 h-5 text-[#1B4332]" />
+                ) : thread.category === 'Admin' ? (
+                  <Building2 className="w-5 h-5 text-[#1B4332]" />
                 ) : (
-                  <img
-                    src={NADEEN_ASSETS.wolfCrest}
-                    alt={thread.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
+                  <Trophy className="w-5 h-5 text-[#C6A464]" />
                 )}
               </div>
               <div className="min-w-0 flex-1">

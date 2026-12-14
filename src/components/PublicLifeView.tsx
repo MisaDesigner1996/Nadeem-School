@@ -68,22 +68,14 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F5F4F0]">
       {/* Compact Sticky Top Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 px-4 h-14 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <img
-            src={NADEEN_ASSETS.wolfCrest}
-            alt="Nadeen Wolf"
-            referrerPolicy="no-referrer"
-            className="w-8 h-8 rounded-full object-cover shrink-0"
-          />
-          <div className="min-w-0">
-            <h1
-              className="text-base font-bold text-[#1B4332] truncate leading-tight"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              Nadeen Life
-            </h1>
-            <p className="text-[11px] text-stone-500 truncate">Guest Explorer · Dilmunia Campus</p>
-          </div>
+        <div className="min-w-0">
+          <h1
+            className="text-base font-bold text-[#1B4332] truncate leading-tight"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Nadeen Life
+          </h1>
+          <p className="text-[11px] text-stone-500 truncate">Guest Explorer · Dilmunia Campus</p>
         </div>
         <button
           type="button"
@@ -280,12 +272,14 @@ export const PublicLifeView: React.FC<PublicLifeViewProps> = ({
                   className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden"
                 >
                   <div className="p-4 pb-3 flex items-center gap-2.5">
-                    <img
-                      src={NADEEN_ASSETS.wolfCrest}
-                      alt={post.authorName}
-                      referrerPolicy="no-referrer"
-                      className="w-9 h-9 rounded-full object-cover"
-                    />
+                    <div className="w-9 h-9 rounded-full bg-[#1B4332]/10 text-[#1B4332] text-xs font-bold flex items-center justify-center shrink-0">
+                      {post.authorName
+                        .split(' ')
+                        .map((part) => part[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase()}
+                    </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-stone-900 truncate">
                         {post.authorName}

@@ -27,7 +27,6 @@ import {
   SlidersHorizontal,
   ChevronRight,
 } from 'lucide-react';
-import { NADEEN_ASSETS } from '../data/mockData';
 import type {
   AfterSchoolActivity,
   BearSighting,
@@ -384,12 +383,14 @@ export const ProfileSettingsScreen: React.FC<RoleHubProps> = ({
     <div className="space-y-4">
       {/* Authenticated User Card */}
       <div className="bg-white rounded-2xl border border-stone-200/80 p-4 flex items-center gap-3">
-        <img
-          src={NADEEN_ASSETS.wolfCrest}
-          alt={user.name}
-          referrerPolicy="no-referrer"
-          className="w-12 h-12 rounded-full object-cover ring-2 ring-[#C6A464]/30 shrink-0"
-        />
+        <div className="w-12 h-12 rounded-full bg-[#1B4332] text-[#D4B77E] text-sm font-bold flex items-center justify-center ring-2 ring-[#C6A464]/30 shrink-0">
+          {user.name
+            .split(' ')
+            .map((part) => part[0])
+            .slice(0, 2)
+            .join('')
+            .toUpperCase()}
+        </div>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-stone-900 truncate">{user.name}</h2>
           <p className="text-xs text-stone-500 truncate">
